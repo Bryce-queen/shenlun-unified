@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shenlun-unified-2026-12-27-paper2';
+const CACHE_NAME = 'shenlun-unified-2026-12-27-v5-r1r2';
 const APP_SHELL = [
   './',
   './index.html',

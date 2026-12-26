@@ -31,7 +31,7 @@ const dataCode = read('data.js');
 section('index.html 关键节点');
 const requiredIds = [
   'app', 'view-home', 'view-review', 'view-practice', 'view-errors', 'view-stats',
-  'backup-reminder', 'update-banner', 'daily-error-plan', 'settings-card', 'backup-file',
+  'backup-reminder', 'update-banner', 'storage-banner', 'daily-error-plan', 'settings-card', 'backup-file',
   'tab-bar', 'error-badge', 'toast-wrap', 'info-modal', 'onboarding-modal', 'review-summary-panel'
 ];
 requiredIds.forEach(id => {
@@ -44,7 +44,11 @@ const requiredFunctions = [
   'renderHome', 'renderSettings', 'exportBackup', 'importBackup', 'runDataHealthCheck',
   'exportErrorsMarkdown', 'setupUpdateChecks', 'reloadForUpdate', 'sanitizeState',
   'getDailyErrorPlan', 'renderDailyErrorPlan', 'openDailyErrorPlan', 'renderStats',
-  'renderRadarChart', 'renderHandbook', 'init', 'prevExerciseIndex', 'copyText'
+  'renderRadarChart', 'renderHandbook', 'init', 'prevExerciseIndex', 'copyText',
+  // v5 数据层与存储可靠性
+  'copyCurrentRef', 'handleAction', 'saveState', 'measureState', 'pruneState', 'snapshot',
+  'enterStorageFault', 'renderStorageBanner', 'grantXp', 'logActivity', 'isQualified',
+  'sanitizeGamification', 'sanitizeActivity', 'getWordLimit', 'getStreak'
 ];
 requiredFunctions.forEach(name => {
   if(new RegExp(`function\\s+${name}\\s*\\(`).test(app)) ok(name);
@@ -58,6 +62,60 @@ try{
 }catch(error){
   fail(`语法错误：${error.message}`);
 }
+
+section('R1 静态规则：动态内联事件');
+const dynamicInlinePattern = /on(?:click|input|change|keydown)\s*=\s*["'][^"'\n]*\$\{/g;
+const dynamicInlineHits = app.match(dynamicInlinePattern) || [];
+if(dynamicInlineHits.length){
+  fail(`app.js 模板中仍有 ${dynamicInlineHits.length} 处内联事件插值：${dynamicInlineHits[0].slice(0, 90)}`);
+}else{
+  ok('app.js 无 onclick="...${...}" 形式的动态内联事件');
+}
+const inlineJsonPattern = /on(?:click|input|change|keydown)\s*=\s*["'][^"'\n]*JSON\.stringify/g;
+const inlineJsonHits = app.match(inlineJsonPattern) || [];
+if(inlineJsonHits.length) fail(`内联事件中禁止使用 JSON.stringify：${inlineJsonHits[0].slice(0, 90)}`);
+else ok('内联事件中未使用 JSON.stringify');
+
+const registryMatch = app.match(/const ACTION_HANDLERS\s*=\s*\{([\s\S]*?)\n\};/);
+if(!registryMatch){
+  fail('缺少 ACTION_HANDLERS 事件委托注册表');
+}else{
+  const registered = new Set([...registryMatch[1].matchAll(/'([a-z0-9-]+)'\s*:/g)].map(match=>match[1]));
+  const used = new Set([...`${app}\n${html}`.matchAll(/data-action="([a-z0-9-]+)"/g)].map(match=>match[1]));
+  used.forEach(name=>{
+    if(registered.has(name)) ok(`data-action="${name}"`);
+    else fail(`data-action="${name}" 没有在 ACTION_HANDLERS 中注册`);
+  });
+  registered.forEach(name=>{
+    if(!used.has(name)) fail(`ACTION_HANDLERS 中的 "${name}" 没有任何入口引用`);
+  });
+  ok(`事件委托注册动作 ${registered.size} 个`);
+}
+
+section('v5 存储与数据契约');
+const versionMatch = app.match(/const STATE_VERSION\s*=\s*(\d+)/);
+if(versionMatch && Number(versionMatch[1]) === 5) ok('STATE_VERSION = 5（6 预留给题库迁移）');
+else fail(`STATE_VERSION 应为 5，当前为 ${versionMatch ? versionMatch[1] : '缺失'}`);
+if(app.includes(`SNAPSHOT_KEY = 'sl_unified_snapshot'`)) ok('单槽快照键 sl_unified_snapshot');
+else fail('缺少单槽快照键 sl_unified_snapshot');
+if(/function saveState\([\s\S]*?return true;/.test(app) && /storageFault/.test(app)) ok('保存出口有返回值与故障态');
+else fail('saveState 没有返回写入结果或缺少 storageFault 降级态');
+if(/localStorage\.setItem\(key, raw\)/.test(app) && /classifyWriteError/.test(app)) ok('写入失败分类（配额/不可用）');
+else fail('writeJSON 未做写入失败分类');
+
+const grantBody = (app.match(/function grantXp\([\s\S]*?\n\}/) || [''])[0];
+const totalAdds = (app.match(/xp\.total\s*\+=/g) || []).length;
+const totalAddsInGrant = (grantBody.match(/xp\.total\s*\+=/g) || []).length;
+if(totalAdds > 0 && totalAdds === totalAddsInGrant) ok('XP 总额只在 grantXp 内累加');
+else fail(`xp.total += 出现在 grantXp 之外（${totalAdds - totalAddsInGrant} 处）`);
+if(!/hearts|energy/i.test(app)) ok('无 hearts / energy 等惩罚资源');
+else fail('出现 hearts / energy 等惩罚资源字段');
+
+const draftBody = (app.match(/function saveCurrentDraft\([\s\S]*?\n\}/) || [''])[0];
+const draftSaveAt = draftBody.indexOf('saveState(');
+const draftTextAt = draftBody.indexOf('草稿已自动保存');
+if(draftSaveAt >= 0 && draftTextAt > draftSaveAt) ok('“草稿已自动保存”只在写入之后出现');
+else fail('草稿保存文案先于写入，存在“提示已保存但实际丢失”风险');
 
 section('index.html 事件绑定');
 const knownGlobals = new Set(['event', 'document', 'window', 'this', 'Number', 'String', 'Boolean', 'parseInt', 'parseFloat']);
