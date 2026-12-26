@@ -4,7 +4,7 @@
    ============================================================ */
 
 const STORE_KEY = 'sl_unified_state';
-const STATE_VERSION = 3;
+const STATE_VERSION = 4;
 const APP_VERSION = '2026.12.27';
 const APP_UPDATED_AT = '2026-12-27';
 const BACKUP_REMINDER_DAYS = 7;
@@ -207,6 +207,10 @@ function migrateState(input){
   if(next.version < 3){
     if(next.onboarded === undefined) next.onboarded = Boolean(next.studyDates && next.studyDates.length);
   }
+  if(next.version < 4){
+    // v4 起视觉改版为学院纸张风，老用户默认切到新的浅色主题一次
+    next.theme = 'light';
+  }
   next.version = STATE_VERSION;
   return next;
 }
@@ -235,7 +239,7 @@ function sanitizeState(input){
     dailyTime: {},
     lastBackupAt: Math.max(0, safeNumber(source.lastBackupAt)),
     backupReminderDismissedAt: Math.max(0, safeNumber(source.backupReminderDismissedAt)),
-    theme: ['dark','light'].includes(source.theme) ? source.theme : 'dark',
+    theme: ['dark','light'].includes(source.theme) ? source.theme : 'light',
     timerEnabled: source.timerEnabled === undefined ? true : source.timerEnabled === true,
     startDate: isDateKey(source.startDate) ? source.startDate : todayKey(),
     onboarded: source.onboarded === true
@@ -379,9 +383,9 @@ function askConfirm(title, message, onConfirm, confirmLabel='确定'){
 }
 
 function applyTheme(){
-  document.body.classList.toggle('theme-light', state.theme === 'light');
+  document.body.classList.toggle('theme-dark', state.theme === 'dark');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if(meta) meta.setAttribute('content', state.theme === 'light' ? '#f6f7fb' : '#1a1a2e');
+  if(meta) meta.setAttribute('content', state.theme === 'dark' ? '#1b1916' : '#f4efe4');
 }
 
 /* ============================================================
@@ -2036,9 +2040,9 @@ function renderSettings(){
     <div class="setting-row">
       <div class="setting-main">
         <div class="setting-label">🌙 深色模式</div>
-        <div class="setting-desc">当前：${state.theme === 'light' ? '浅色' : '深色'}主题</div>
+        <div class="setting-desc">当前：${state.theme === 'dark' ? '夜读深色' : '纸张浅色'}</div>
       </div>
-      <div class="toggle ${state.theme === 'light' ? 'on' : ''}" role="switch" aria-checked="${state.theme === 'light'}" tabindex="0"
+      <div class="toggle ${state.theme === 'dark' ? 'on' : ''}" role="switch" aria-checked="${state.theme === 'dark'}" tabindex="0"
            onclick="toggleTheme()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleTheme();}"></div>
     </div>
     <div class="setting-row">
@@ -2120,7 +2124,7 @@ function buildBackupPayload(){
     sr: SR.load()
   };
 }
-function BACKUP_VERSION_NUMBER(){ return 3; }
+function BACKUP_VERSION_NUMBER(){ return STATE_VERSION; }
 
 function downloadFile(filename, content, mime){
   try{
@@ -2391,7 +2395,15 @@ function setupUpdateChecks(){
     const hadController = Boolean(navigator.serviceWorker.controller);
     navigator.serviceWorker.register('./sw.js').catch(()=>{});
     navigator.serviceWorker.addEventListener('message', event=>{
-      if(event.data && event.data.type === 'APP_UPDATED' && hadController) showUpdateBanner();
+      if(!event.data || event.data.type !== 'APP_UPDATED' || !hadController) return;
+      let autoReloaded = false;
+      try{ autoReloaded = sessionStorage.getItem('sl_auto_reload') === '1'; }catch(e){ autoReloaded = false; }
+      if(!autoReloaded){
+        try{ sessionStorage.setItem('sl_auto_reload', '1'); }catch(e){}
+        location.reload();
+        return;
+      }
+      showUpdateBanner();
     });
     navigator.serviceWorker.ready.then(registration=>{
       registration.addEventListener('updatefound', ()=>{

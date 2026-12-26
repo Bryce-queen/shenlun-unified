@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#1a1a2e">
+<meta name="theme-color" content="#f4efe4">
 <meta name="description" content="申论统一修炼台：133张间隔重复卡片、170道技能微练习、30段材料训练、错题本与数据看板，纯本地离线可用的申论备考工具。">
 <title>申论统一修炼台 · 申论备考训练系统</title>
 <link rel="stylesheet" href="./styles.css">
@@ -22,7 +22,7 @@
   <!-- ============ HOME VIEW ============ -->
   <div id="view-home" class="view active">
     <div class="home-header">
-      <h1>申论修炼台 ⚔️</h1>
+      <h1>申论修炼台</h1>
       <div class="sub" id="home-sub">目标70分 · 12周计划</div>
     </div>
     <div id="home-week-card"></div>
@@ -269,20 +269,20 @@
 <!-- ============ Bottom Tab Bar ============ -->
 <nav class="tab-bar" id="tab-bar">
   <button class="tab active" data-view="home" onclick="switchView('home')">
-    <span class="tab-icon">🏠</span>首页
+    <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></span>首页
   </button>
   <button class="tab" data-view="review" onclick="switchView('review')">
-    <span class="tab-icon">📖</span>复习
+    <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M8 3v18"/></svg></span>复习
   </button>
   <button class="tab" data-view="practice" onclick="switchView('practice')">
-    <span class="tab-icon">✏️</span>练习
+    <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></span>练习
   </button>
   <button class="tab" data-view="errors" onclick="switchView('errors')">
-    <span class="tab-icon">❌</span>错题
+    <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg></span>错题
     <span class="badge hidden" id="error-badge">0</span>
   </button>
   <button class="tab" data-view="stats" onclick="switchView('stats')">
-    <span class="tab-icon">📊</span>数据
+    <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11"/><path d="M10 20V4"/><path d="M16 20v-6"/><path d="M22 20H2"/></svg></span>数据
   </button>
 </nav>
 
