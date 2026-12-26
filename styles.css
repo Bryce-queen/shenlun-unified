@@ -270,44 +270,93 @@ a { color: var(--primary); }
 .week-card .week-title { font-family: var(--font-serif); font-size: 17px; font-weight: 700; margin: 6px 0 4px; }
 .week-card .week-phase { font-size: 11px; color: var(--text2); margin-bottom: 12px; }
 
-.stat-row { display: flex; gap: 8px; margin-bottom: 12px; }
-.stat-box {
-  flex: 1; background: var(--card); border-radius: var(--radius);
-  padding: 12px 6px; text-align: center;
-  border: 1px solid var(--line); box-shadow: var(--shadow);
+/* ---------- R3 今日路径：时间坐标 / 目标环 / 周历 / 三节点 ---------- */
+.exam-strip {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 14px; margin-bottom: 10px; border-radius: var(--radius);
+  background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow);
+  font-size: 12.5px; color: var(--text2); flex-wrap: wrap;
 }
-.stat-box .stat-num {
-  font-family: var(--font-serif);
-  font-size: 24px; font-weight: 700; color: var(--text); line-height: 1.2;
-}
-.stat-box .stat-num.red { color: var(--accent); }
-.stat-box .stat-label { font-size: 10.5px; color: var(--text3); margin-top: 3px; letter-spacing: .02em; }
+.exam-strip .exam-days strong { font-family: var(--font-serif); font-size: 17px; color: var(--accent); margin: 0 2px; }
+.exam-strip .exam-week { color: var(--primary); font-weight: 600; letter-spacing: .02em; }
+.exam-strip-guide { border-left: 3px solid var(--gold); color: var(--text2); }
+.exam-strip-guide span { flex: 1; min-width: 180px; }
 
-.task-list .task-item {
-  display: flex; align-items: center; gap: 12px; padding: 11px 0;
-  border-bottom: 1px dashed var(--line);
+.goal-ring-card {
+  display: flex; align-items: center; gap: 16px;
+  padding: 16px; margin-bottom: 10px; border-left: 3px solid var(--primary);
 }
-.task-list .task-item:last-child { border-bottom: none; padding-bottom: 2px; }
-.task-item .task-check {
-  width: 22px; height: 22px; border-radius: 50%;
-  border: 1.5px solid var(--line-strong); flex-shrink: 0;
+.goal-ring-card.goal-ring-closed { border-left-color: var(--success); }
+.goal-ring-wrap { position: relative; width: 84px; height: 84px; flex-shrink: 0; }
+.goal-ring { width: 84px; height: 84px; transform: rotate(-90deg); }
+.goal-ring-track { fill: none; stroke: var(--track); stroke-width: 7; }
+.goal-ring-fill {
+  fill: none; stroke: var(--primary); stroke-width: 7; stroke-linecap: round;
+  transition: stroke-dasharray .5s ease;
+}
+.goal-ring-closed .goal-ring-fill { stroke: var(--success); }
+.goal-ring-num {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  gap: 1px; font-variant-numeric: tabular-nums;
+}
+.goal-ring-num strong { font-family: var(--font-serif); font-size: 20px; line-height: 1; }
+.goal-ring-num span { font-size: 10.5px; color: var(--text3); }
+.goal-ring-num em { font-size: 9px; color: var(--text3); font-style: normal; margin-left: 1px; }
+.goal-ring-info { flex: 1; min-width: 0; }
+.goal-ring-title { font-size: 13.5px; font-weight: 600; }
+.goal-ring-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+
+.week-strip-card { padding: 14px; margin-bottom: 10px; }
+.week-strip-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.week-strip-title { font-family: var(--font-serif); font-size: 15px; font-weight: 700; }
+.week-strip-sub { font-size: 11px; color: var(--text2); }
+.week-strip { display: flex; gap: 6px; margin-top: 12px; }
+.week-cell {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 7px 0 6px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg2);
+}
+.week-cell-label { font-size: 10px; color: var(--text3); }
+.week-cell-dot { width: 12px; height: 12px; border-radius: 50%; background: transparent; border: 1.5px solid var(--line-strong); }
+.week-cell[data-today="1"] { border-color: var(--primary-line-strong); background: var(--primary-dim); }
+.week-cell[data-state="done"] .week-cell-dot { background: var(--primary); border-color: var(--primary); }
+.week-cell[data-state="partial"] .week-cell-dot { background: var(--primary-dim); border-color: var(--primary-line-strong); }
+.week-cell[data-state="repair"] .week-cell-dot {
+  background: repeating-linear-gradient(45deg, var(--gold) 0 3px, transparent 3px 6px);
+  border-color: var(--gold-line);
+}
+.week-cell[data-state="future"] { opacity: .55; }
+.week-strip-foot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 10.5px; color: var(--text3); }
+.week-legend { display: inline-flex; align-items: center; gap: 4px; }
+.week-legend i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--line-strong); }
+.week-legend i[data-state="done"] { background: var(--primary); border-color: var(--primary); }
+.week-legend i[data-state="partial"] { background: var(--primary-dim); border-color: var(--primary-line-strong); }
+.week-legend i[data-state="repair"] { background: repeating-linear-gradient(45deg, var(--gold) 0 3px, transparent 3px 6px); border-color: var(--gold-line); }
+.week-strip-foot .btn { margin-left: auto; }
+
+.path-summary { margin-bottom: 10px; }
+.path-list { display: flex; flex-direction: column; }
+.path-node {
+  display: flex; align-items: center; gap: 12px; padding: 13px 2px;
+  border-bottom: 1px dashed var(--line); cursor: pointer; transition: all .18s;
+}
+.path-node:last-child { border-bottom: none; }
+.path-node:hover { background: var(--primary-dim); }
+.path-index {
+  width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
-  font-size: 11px; color: transparent; transition: all .2s;
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--bg3); color: var(--text2); border: 1px solid var(--line-strong);
 }
-.task-item .task-check.done { background: var(--primary); border-color: var(--primary); color: #fdfaf2; }
-.task-item .task-info { flex: 1; min-width: 0; }
-.task-item .task-name { font-size: 14px; }
-.task-item .task-desc { font-size: 11px; color: var(--text2); margin-top: 1px; }
+.path-node.current .path-index { background: var(--primary); color: #fdfaf2; border-color: var(--primary); }
+.path-node.current { background: var(--primary-dim); border-radius: 8px; }
+.path-node.done .path-index { background: var(--success-bg); color: var(--success); border-color: var(--success-line); }
+.path-node.done .path-title { color: var(--text3); }
+.path-info { flex: 1; min-width: 0; }
+.path-title { font-size: 14px; font-weight: 600; }
+.path-desc { font-size: 11px; color: var(--text2); margin-top: 2px; }
+.path-arrow { color: var(--text3); font-size: 18px; line-height: 1; }
 
-/* 今日目标 */
-.goal-card { border-left: 3px solid var(--primary); }
-.goal-card.goal-done { border-left-color: var(--success); }
-.goal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.goal-title { font-size: 14px; font-weight: 600; }
-.goal-row { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
-.goal-label { font-size: 11.5px; color: var(--text2); width: 28px; }
-.goal-row .progress-bar { flex: 1; }
-.goal-num { font-size: 11px; color: var(--text3); width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+.card.highlight { animation: highlightPulse 1.4s ease; }
 
 /* ============ Review ============ */
 .deck-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
@@ -759,3 +808,51 @@ button:focus-visible, .toggle:focus-visible, input:focus-visible, textarea:focus
 .storage-banner span { flex: 1; }
 .storage-banner.fault { border-left: 3px solid var(--danger); }
 .storage-banner.multitab { border-left: 3px solid var(--accent); }
+
+/* ============ v5 R4 复习即时反馈（门控 / 连对 / 回流） ============ */
+.rate-btns .rate-btn { cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.rate-btns .rate-btn small { font-size: 10px; font-weight: 500; opacity: .75; }
+.rate-btns .rate-btn:disabled,
+.rate-btns.locked .rate-btn { opacity: .45; pointer-events: none; transform: none; filter: none; }
+.review-combo { text-align: center; font-size: 11px; color: var(--gold); min-height: 15px; letter-spacing: .04em; }
+.review-feedback { text-align: center; font-size: 12px; color: var(--text2); min-height: 18px; margin-top: 10px; }
+.timer-bar.hint .fill { background: var(--gold); }
+.timer-bar.paused .fill { background: var(--text3); }
+
+.session-summary .summary-metrics {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  margin: 14px 0 4px; padding: 12px 0;
+  border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line);
+}
+.summary-metric { display: flex; flex-direction: column; gap: 2px; }
+.summary-metric strong { font-family: var(--font-serif); font-size: 18px; }
+.summary-metric span { font-size: 10px; color: var(--text3); }
+.session-summary .summary-note { margin-bottom: 12px; }
+
+/* ============ v5 R4 练习：字数 / 要点覆盖 / 暂停 ============ */
+.ex-timer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; min-height: 30px; }
+.ex-timer-row #ex-timer-text { font-variant-numeric: tabular-nums; }
+.ex-wordcount { margin-top: 5px; font-size: 11.5px; color: var(--text3); text-align: right; font-variant-numeric: tabular-nums; }
+.ex-wordcount.warn { color: var(--primary); font-weight: 600; }
+.ex-coverage {
+  margin-top: 10px; padding: 11px 13px; border-radius: 8px;
+  background: var(--primary-dim); border: 1px solid var(--primary-line);
+}
+.ex-coverage .coverage-title { font-size: 12.5px; font-weight: 600; color: var(--primary); }
+.ex-coverage .coverage-note { font-size: 11.5px; color: var(--text2); margin-top: 3px; line-height: 1.6; }
+
+/* ============ v5 R5 三档目标 ============ */
+.tier-seg { display: flex; gap: 8px; margin-top: 10px; }
+.tier-btn {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 6px; border-radius: 8px; cursor: pointer;
+  background: var(--card2); color: var(--text2);
+  border: 1px solid var(--line); transition: all .18s;
+}
+.tier-btn strong { font-size: 13px; color: var(--text); }
+.tier-btn span { font-size: 12px; font-weight: 600; color: var(--primary); }
+.tier-btn em { font-size: 10px; font-style: normal; color: var(--text3); }
+.tier-btn:hover { border-color: var(--primary-line-strong); }
+.tier-btn.active { background: var(--primary-dim); border-color: var(--primary); }
+.tier-btn.active span { color: var(--primary); }
+.goal-ring-fill.is-empty { stroke: transparent; }
