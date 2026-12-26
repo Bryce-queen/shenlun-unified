@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>申论修炼台 · 多邻国式设计借鉴方案</title>
+<style>
+  :root{
+    --bg:#f4efe4; --bg2:#fbf7ee; --card:#fffdf7; --card2:#f6f0e3;
+    --text:#2a2721; --text2:#6b6457; --text3:#9c9486;
+    --primary:#1f5e4b; --primary-dim:rgba(31,94,75,.09);
+    --accent:#a8412b; --accent-dim:rgba(168,65,43,.10);
+    --gold:#8f6f24; --gold-bg:rgba(143,111,36,.12);
+    --line:#e0d7c6; --line-strong:#cec3ad;
+    --serif:"Songti SC","STSong","Source Han Serif SC","Noto Serif CJK SC","SimSun",Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:var(--sans); color:var(--text); line-height:1.72;
+    background-color:var(--bg);
+    background-image:radial-gradient(rgba(58,48,32,.05) 1px, transparent 1px);
+    background-size:16px 16px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px 80px;}
+  h1,h2,h3,h4{font-family:var(--serif);font-weight:700;letter-spacing:.01em;}
+  a{color:var(--primary);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+  code{font-family:var(--mono);font-size:.86em;background:var(--card2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:#4a4133;}
+  pre{font-family:var(--mono);font-size:12px;line-height:1.65;background:var(--card2);border:1px solid var(--line);
+      border-radius:8px;padding:14px 16px;overflow-x:auto;color:#3f382c;margin:10px 0;}
+  pre code{background:none;border:none;padding:0;font-size:inherit;}
+
+  header.hero{padding:56px 0 28px;border-bottom:1px solid var(--line-strong);margin-bottom:28px;}
+  .kicker{font-size:12px;letter-spacing:.22em;color:var(--accent);margin-bottom:14px;}
+  header.hero h1{font-size:34px;line-height:1.32;margin-bottom:14px;}
+  .lead{font-size:15px;color:var(--text2);max-width:840px;}
+  .meta-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;}
+  .chip{font-size:12px;padding:5px 10px;border:1px solid var(--line-strong);border-radius:999px;background:var(--card);color:var(--text2);}
+  .chip strong{color:var(--text);font-weight:600;}
+
+  .layout{display:grid;grid-template-columns:1fr;gap:40px;}
+  nav.toc{display:none;}
+  @media (min-width:1000px){
+    .layout{grid-template-columns:214px 1fr;gap:48px;align-items:start;}
+    nav.toc{display:block;position:sticky;top:28px;font-size:13px;}
+    nav.toc .toc-title{font-size:11px;letter-spacing:.18em;color:var(--text3);margin-bottom:12px;}
+    nav.toc a{display:block;padding:6px 0 6px 10px;color:var(--text2);border-left:2px solid var(--line);}
+    nav.toc a:hover{border-left-color:var(--primary);color:var(--primary);text-decoration:none;}
+    nav.toc a.sub{padding-left:22px;font-size:12px;}
+  }
+
+  section{margin-bottom:54px;scroll-margin-top:20px;}
+  .sec-head{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line-strong);padding-bottom:10px;margin-bottom:22px;}
+  .sec-num{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.08em;}
+  .sec-head h2{font-size:21px;}
+  .sec-desc{font-size:13px;color:var(--text2);margin:-10px 0 18px;}
+  h3{font-size:16px;margin:28px 0 12px;}
+  h3:first-child{margin-top:0;}
+  p{font-size:14px;margin-bottom:10px;}
+  .muted{color:var(--text2);}
+  .small{font-size:13px;}
+
+  .badge{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:4px;border:1px solid transparent;}
+  .badge.p0{background:var(--accent-dim);color:var(--accent);border-color:rgba(168,65,43,.3);}
+  .badge.p1{background:var(--gold-bg);color:var(--gold);border-color:rgba(143,111,36,.3);}
+  .badge.p2{background:var(--primary-dim);color:var(--primary);border-color:rgba(31,94,75,.25);}
+  .badge.keep{background:rgba(47,125,93,.08);color:#2f7d5d;border-color:rgba(47,125,93,.3);}
+  .badge.adapt{background:var(--gold-bg);color:var(--gold);border-color:rgba(143,111,36,.3);}
+  .badge.no{background:var(--accent-dim);color:var(--accent);border-color:rgba(168,65,43,.3);}
+  .size{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line-strong);color:var(--text2);background:var(--bg2);white-space:nowrap;}
+  .size.s{border-color:rgba(47,125,93,.35);color:#2f7d5d;background:rgba(47,125,93,.07);}
+  .size.m{border-color:rgba(143,111,36,.35);color:#8f6f24;background:rgba(143,111,36,.08);}
+  .size.l{border-color:rgba(168,65,43,.35);color:#a8412b;background:rgba(168,65,43,.07);}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;
+        box-shadow:0 1px 2px rgba(58,48,32,.03),0 8px 24px rgba(58,48,32,.03);}
+  .card + .card{margin-top:14px;}
+  .grid-2{display:grid;grid-template-columns:1fr;gap:14px;}
+  @media (min-width:820px){.grid-2{grid-template-columns:1fr 1fr;}}
+  .grid-3{display:grid;grid-template-columns:1fr;gap:14px;}
+  @media (min-width:820px){.grid-3{grid-template-columns:repeat(3,1fr);}}
+
+  .callout{background:var(--bg2);border:1px solid var(--line-strong);border-left:3px solid var(--primary);
+           border-radius:6px;padding:14px 18px;font-size:13.5px;color:var(--text2);}
+  .callout strong{color:var(--text);}
+  .callout.warn{border-left-color:var(--accent);}
+  .callout.flat{border-left-color:var(--gold);}
+
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+  @media (min-width:760px){.stats{grid-template-columns:repeat(4,1fr);}}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;}
+  .stat b{display:block;font-family:var(--serif);font-size:23px;line-height:1.25;color:var(--primary);}
+  .stat span{font-size:12px;color:var(--text2);}
+
+  .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);}
+  table{border-collapse:collapse;width:100%;font-size:13px;min-width:560px;}
+  th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;}
+  th{font-size:11px;letter-spacing:.1em;color:var(--text3);font-weight:600;background:var(--bg2);white-space:nowrap;}
+  tr:last-child td{border-bottom:none;}
+  td.num{font-family:var(--mono);font-size:12px;color:var(--accent);white-space:nowrap;}
+  td.t{font-weight:600;}
+  tbody tr:hover{background:rgba(31,94,75,.03);}
+  .group-row td{background:var(--card2);font-size:11px;letter-spacing:.14em;color:var(--text2);font-weight:600;}
+
+  .fact,.inf{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.08em;padding:0 5px;border-radius:3px;margin-right:4px;vertical-align:1px;}
+  .fact{background:rgba(31,94,75,.10);color:var(--primary);border:1px solid rgba(31,94,75,.22);}
+  .inf{background:var(--gold-bg);color:var(--gold);border:1px solid rgba(143,111,36,.28);}
+
+  .mech{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:0;overflow:hidden;}
+  .mech + .mech{margin-top:14px;}
+  .mech-head{display:flex;flex-wrap:wrap;align-items:center;gap:9px;padding:12px 18px;background:var(--bg2);border-bottom:1px solid var(--line);}
+  .mech-id{font-family:var(--mono);font-size:11px;color:var(--text3);}
+  .mech-head h4{font-size:15px;flex:1 1 300px;font-family:var(--sans);font-weight:700;}
+  .mech-body{padding:14px 18px 16px;display:grid;grid-template-columns:1fr;gap:12px;}
+  @media (min-width:880px){.mech-body{grid-template-columns:1fr 1fr;}}
+  .mfield{font-size:13.2px;}
+  .mfield .lbl{font-size:10.5px;letter-spacing:.16em;color:var(--text3);margin-bottom:4px;}
+  .mfield p{margin-bottom:0;}
+  .mech-body > .mfield:nth-child(3){grid-column:1/-1;}
+  .mfield.judge{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:11px;}
+
+  .item{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;}
+  .item + .item{margin-top:14px;}
+  .item-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:13px 18px;background:var(--bg2);border-bottom:1px solid var(--line);}
+  .item-id{font-family:var(--mono);font-size:12px;color:var(--accent);}
+  .item-head h4{font-size:15px;flex:1 1 320px;font-family:var(--sans);font-weight:700;}
+  .item-body{padding:16px 18px 18px;}
+  .field{margin-bottom:14px;}
+  .field:last-child{margin-bottom:0;}
+  .field-label{font-size:10.5px;letter-spacing:.16em;color:var(--text3);margin-bottom:5px;}
+  .field p{font-size:13.5px;margin-bottom:6px;}
+  .field ul{margin:4px 0 0;padding-left:18px;}
+  .field li{font-size:13.4px;margin-bottom:4px;}
+  .two-col{display:grid;grid-template-columns:1fr;gap:16px;}
+  @media (min-width:880px){.two-col{grid-template-columns:1fr 1fr;gap:26px;}}
+  .evidence{font-size:11.5px;color:var(--text3);margin-top:4px;word-break:break-word;}
+
+  .picks{counter-reset:pick;display:grid;gap:12px;}
+  .pick{display:grid;grid-template-columns:auto 1fr;gap:14px;background:var(--card);border:1px solid var(--line);
+        border-left:3px solid var(--primary);border-radius:6px;padding:14px 16px;}
+  .pick::before{counter-increment:pick;content:counter(pick);font-family:var(--serif);font-size:22px;color:var(--primary);line-height:1;padding-top:2px;}
+  .pick b{font-size:14px;display:block;margin-bottom:2px;}
+  .pick span{font-size:12.5px;color:var(--text2);}
+
+  .timeline{display:grid;gap:12px;}
+  .phase{display:grid;grid-template-columns:auto 1fr;gap:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 18px;}
+  .phase-tag{font-size:11px;letter-spacing:.1em;color:var(--primary);border:1px solid rgba(31,94,75,.3);background:var(--primary-dim);border-radius:4px;padding:2px 8px;height:fit-content;white-space:nowrap;}
+  .phase b{font-size:14px;}
+  .phase p{font-size:13px;margin:4px 0 0;color:var(--text2);}
+
+  ul.plain{padding-left:18px;}
+  ul.plain li{font-size:13.5px;margin-bottom:6px;}
+
+  /* ---- interface sketches ---- */
+  .sketches{display:grid;grid-template-columns:1fr;gap:18px;margin-top:8px;}
+  @media (min-width:980px){.sketches{grid-template-columns:1fr 1fr;}}
+  .sketch{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;}
+  .sketch-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px;}
+  .sketch-title b{font-size:13px;}
+  .sketch-title span{font-size:11px;color:var(--text3);}
+  .phone{width:100%;max-width:300px;margin:0 auto;background:var(--bg);border:1px solid var(--line-strong);
+         border-radius:18px;padding:10px 10px 0;box-shadow:0 10px 26px rgba(58,48,32,.08);overflow:hidden;}
+  .p-status{display:flex;justify-content:space-between;font-size:8.5px;color:var(--text3);padding:2px 4px 6px;letter-spacing:.05em;}
+  .p-body{min-height:392px;padding:4px 4px 8px;}
+  .p-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:9px;}
+  .p-top .day{font-size:8.5px;color:var(--text3);letter-spacing:.04em;}
+  .p-top .week{font-family:var(--serif);font-size:14px;font-weight:700;line-height:1.35;}
+  .p-avatar{width:26px;height:26px;border-radius:50%;background:var(--primary-dim);border:1px solid rgba(31,94,75,.2);
+            display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:11px;color:var(--primary);}
+  .p-goal{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:8px;}
+  .ring{width:44px;height:44px;border-radius:50%;background:conic-gradient(var(--primary) 0 46%, #e7dfcf 46% 100%);
+        display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+  .ring>i{width:34px;height:34px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;
+          font-style:normal;font-size:8.5px;color:var(--primary);font-weight:700;line-height:1.1;text-align:center;}
+  .p-goal-txt b{display:block;font-size:10.5px;}
+  .p-goal-txt span{font-size:9px;color:var(--text2);}
+  .p-chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:9px;}
+  .p-chip{font-size:8.5px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:2px 7px;color:var(--text2);}
+  .p-chip.hot{border-color:var(--accent-line,rgba(168,65,43,.25));color:var(--accent);background:var(--accent-dim);}
+  .path{position:relative;padding-left:8px;}
+  .path::before{content:"";position:absolute;left:23px;top:12px;bottom:16px;width:2px;background:repeating-linear-gradient(to bottom,var(--line-strong) 0 4px,transparent 4px 8px);}
+  .node{position:relative;display:flex;align-items:center;gap:9px;padding:7px 0;}
+  .node .dot{width:30px;height:30px;border-radius:50%;background:var(--card);border:1.5px solid var(--line-strong);
+             display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--text3);flex:0 0 auto;z-index:1;}
+  .node.done .dot{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .node.now .dot{width:36px;height:36px;background:var(--card);border:2px solid var(--primary);color:var(--primary);
+                 box-shadow:0 0 0 4px var(--primary-dim);font-size:11px;font-weight:700;}
+  .node .ntxt b{display:block;font-size:10.5px;line-height:1.35;}
+  .node .ntxt span{font-size:8.5px;color:var(--text2);}
+  .node.now .ntxt b{font-size:11.5px;}
+  .p-quest{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;display:flex;justify-content:space-between;font-size:8.5px;color:var(--text2);}
+  .p-tab{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);padding:6px 0 4px;margin-top:8px;}
+  .p-tab span{text-align:center;font-size:8px;color:var(--text3);}
+  .p-tab span.on{color:var(--primary);font-weight:700;}
+
+  .fc{border:1px solid var(--line-strong);border-radius:10px;background:var(--card);padding:14px 12px;text-align:center;min-height:128px;
+      display:flex;flex-direction:column;justify-content:center;gap:7px;}
+  .fc .tag{font-size:8px;letter-spacing:.12em;color:var(--primary);}
+  .fc .word{font-family:var(--serif);font-size:17px;font-weight:700;}
+  .fc .hint{font-size:8px;color:var(--text3);}
+  .p-rate{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:8px;}
+  .p-rate div{border:1px solid var(--line-strong);border-radius:6px;text-align:center;padding:5px 2px;font-size:8.5px;background:var(--card);}
+  .p-rate div em{display:block;font-style:normal;font-size:7.5px;color:var(--text3);margin-top:2px;}
+  .p-rate div.good{border-color:rgba(31,94,75,.45);background:var(--primary-dim);color:var(--primary);}
+  .p-fb{margin-top:7px;font-size:8.5px;color:var(--text2);background:var(--card2);border-radius:5px;padding:5px 7px;}
+
+  .p-q{font-size:11px;line-height:1.6;margin-bottom:7px;}
+  .p-area{border:1px solid var(--line-strong);border-radius:6px;background:var(--card);padding:6px 7px;font-size:8.5px;color:var(--text2);line-height:1.5;}
+  .p-area .wc{display:block;text-align:right;font-size:8px;color:var(--accent);margin-top:5px;}
+  .p-ref{margin-top:7px;border:1px solid rgba(31,94,75,.25);background:var(--primary-dim);border-radius:6px;padding:6px 7px;font-size:8.5px;color:var(--text);}
+  .p-ref b{font-size:9px;color:var(--primary);}
+  .p-row{display:flex;justify-content:space-between;align-items:center;font-size:8.5px;color:var(--text2);margin-bottom:6px;}
+  .p-timer{font-variant-numeric:tabular-nums;border:1px solid var(--line);background:var(--card);border-radius:4px;padding:1px 5px;}
+
+  .p-lv{display:flex;align-items:center;gap:9px;margin-bottom:9px;}
+  .p-lv .lv{width:38px;height:38px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-size:12px;flex:0 0 auto;}
+  .p-lv b{display:block;font-size:10.5px;}
+  .p-lv span{font-size:8.5px;color:var(--text2);}
+  .p-bar{height:5px;border-radius:3px;background:var(--track,rgba(42,39,33,.07));overflow:hidden;margin-top:5px;}
+  .p-bar i{display:block;height:100%;width:68%;background:var(--primary);border-radius:3px;}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin:8px 0 4px;}
+  .cal i{display:block;width:100%;padding-bottom:100%;border-radius:2px;background:#e9e1d2;}
+  .cal i.on{background:var(--primary);}
+  .cal i.light{background:rgba(31,94,75,.28);}
+  .cal i.repair{background:var(--gold);}
+  .p-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:7px;}
+  .p-mini div{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:5px 6px;text-align:center;}
+  .p-mini b{display:block;font-size:12px;color:var(--primary);font-family:var(--serif);}
+  .p-mini span{font-size:7.5px;color:var(--text2);}
+  .p-badges{display:flex;gap:5px;margin-top:8px;}
+  .p-badges i{width:26px;height:26px;border-radius:50%;border:1px solid var(--gold-line,rgba(143,111,36,.3));
+              background:var(--gold-bg);color:var(--gold);font-style:normal;font-size:9px;display:flex;align-items:center;justify-content:center;}
+  .p-note{font-size:8px;color:var(--text3);margin-top:7px;line-height:1.5;}
+
+  footer{border-top:1px solid var(--line-strong);margin-top:20px;padding-top:18px;font-size:12px;color:var(--text3);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+
+  @media print{
+    body{background:#fff;background-image:none;}
+    .wrap{padding:0;max-width:none;}
+    nav.toc{display:none;}
+    .layout{display:block;}
+    .mech,.item,.card,.phase,.pick,.sketch{break-inside:avoid;box-shadow:none;}
+    header.hero{padding-top:0;}
+    a{color:inherit;text-decoration:none;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="kicker">设计借鉴方案 · 申论统一修炼台 · 面向 v5</div>
+    <h1>借多邻国的节奏与反馈，不借它的焦虑与付费</h1>
+    <p class="lead">
+      这份方案先把多邻国的 15 个核心机制拆开，逐个判断哪些能迁移到「成人、目标明确、12 周、单机 PWA、无账号、文字练习」的申论场景，
+      再给出首页、复习、练习、数据的改法与本地存储设计，最后和已有的 v5 改进清单合并成一份排期。
+      文中的机制描述来自公开资料，标注为“事实”的句子附来源编号；对申论场景的判断标注为“推断”。
+    </p>
+    <div class="meta-row">
+      <span class="chip">基线：<strong>v4 代码 + v5 改进清单</strong></span>
+      <span class="chip">规模：<strong>P0 5 项 / P1 12 项 / 新增机制 8 项</strong></span>
+      <span class="chip">约束：<strong>无后端 · 无账号 · 无构建</strong></span>
+      <span class="chip">撰写：<strong>2026-12-27</strong></span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="toc">
+      <div class="toc-title">目录</div>
+      <a href="#summary">00 结论与一页排期</a>
+      <a href="#facts">01 事实基础</a>
+      <a href="#mechanics">02 机制拆解与判定</a>
+      <a href="#constraints">03 约束如何改变设计</a>
+      <a href="#design">04 落地方案</a>
+      <a href="#design" class="sub">信息架构与四个页面</a>
+      <a href="#rules">05 目标、XP、streak 规则</a>
+      <a href="#storage">06 本地存储字段</a>
+      <a href="#merge">07 与 v5 清单合并</a>
+      <a href="#dark">08 反对的暗黑模式</a>
+      <a href="#risks">09 风险与假设</a>
+      <a href="#sources">10 资料与核验</a>
+    </nav>
+
+    <main>
+      <!-- SUMMARY -->
+      <section id="summary">
+        <div class="sec-head"><span class="sec-num">00</span><h2>结论与一页排期</h2></div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="field-label">值得借</div>
+            <p class="small">把学习拆成 5 分钟以内的微单元；每一步都给具体、即时的反馈；用一条清晰的路径和温和的连续记录，降低“今天从哪开始”的启动成本。</p>
+          </div>
+          <div class="card">
+            <div class="field-label">必须改造</div>
+            <p class="small">连续打卡改成“周历 + 免费补签”，每日目标改成按时长分档，XP 只做正向计量、不绑特权，定位测试只给建议、不锁内容。</p>
+          </div>
+          <div class="card">
+            <div class="field-label">直接拒绝</div>
+            <p class="small">生命值扣血、排行榜与联赛、宝石商店、好友社交、愧疚式通知、随机宝箱。它们在成人、单机、12 周备考的场景里收益为负。</p>
+          </div>
+        </div>
+
+        <div class="callout warn" style="margin-top:16px">
+          <strong>最重要的一条判断：</strong>申论是开放式文字作答，多邻国那种“答对/答错”的即时判定无法直接复制。
+          我们能即时给的是“字数是否达标、要点覆盖了几个、用时多少、与上次相比进步在哪”，反馈必须从“判对错”改成“给结构化的下一步”。
+          这决定了本方案里所有“即时反馈”的具体形态。
+        </div>
+
+        <h3>本轮先做 5 项（v5.0）</h3>
+        <p class="small muted">多邻国方向没有扩大本轮范围，只把首页与反馈重做成“路径 + 即时反馈”，并新增一个温和的连续机制。等级、每日任务、成就、诊断测试都放到后面。</p>
+
+        <div class="picks">
+          <div class="pick">
+            <div>
+              <b>R1 修好复制按钮与内联事件（P0-1，小）</b>
+              <span>已复现的必现 bug；顺手把动态内联事件换成事件委托，后续所有反馈文案才敢自由写。</span>
+            </div>
+          </div>
+          <div class="pick">
+            <div>
+              <b>R2 存储可靠性（P0-2，中）</b>
+              <span>XP、streak、补签都要落盘。写入失败必须先阻断再提示，否则新机制只会放大丢数据的后果。</span>
+            </div>
+          </div>
+          <div class="pick">
+            <div>
+              <b>R3 首页“今日路径”（D1，替代 P0-3，中）</b>
+              <span>顶部显示距考试天数与周次，中间是 3 个今日节点，下面是目标环与本周连续。任务判定和 25 条任务的问题一并修掉。</span>
+            </div>
+          </div>
+          <div class="pick">
+            <div>
+              <b>R4 即时反馈闭环（D2，合并 P0-4 与 P1-1，中）</b>
+              <span>复习：未翻牌不能评分、“忘了”回流、连对计数；练习：字数、要点覆盖、可暂停计时。全程不扣血、不锁题。</span>
+            </div>
+          </div>
+          <div class="pick">
+            <div>
+              <b>R5 温和连续与每日目标（D3，新，中）</b>
+              <span>三档目标（30/60/100 XP）、XP 只计数、streak 以最低档达标计、每周一次免费补签。先不做等级与每日任务。</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="small muted" style="margin-top:10px">实施顺序即编号顺序：R1、R2 先落地（事件与存储），R3 改首页，R4 接反馈，R5 最后接 XP 与连续。R4 依赖 R1/R2，R5 依赖 R2/R3/R4；R3 与 R4 可在 R2 完成后并行。</p>
+
+        <h3>判定总表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:150px">机制</th><th style="width:92px">判定</th><th>一句话理由</th></tr></thead>
+            <tbody>
+              <tr><td class="t">微单元</td><td><span class="badge keep">直接借鉴</span></td><td>申论注意力窗口短，5–7 分钟一组比“20 分钟一题”更适合日常启动。</td></tr>
+              <tr><td class="t">学习路径 / 单元</td><td><span class="badge adapt">改造后借鉴</span></td><td>把 12 周改成 12 个单元、每天 3 步，不做上百个节点的长河。</td></tr>
+              <tr><td class="t">即时反馈</td><td><span class="badge keep">直接借鉴</span></td><td>反馈内容换成字数、要点覆盖、用时与自评，不做机器判分。</td></tr>
+              <tr><td class="t">连续打卡 streak</td><td><span class="badge adapt">改造后借鉴</span></td><td>保留“别断”的牵引，去掉倒计时、红色警报与损失感文案。</td></tr>
+              <tr><td class="t">补签 / 连胜冻结</td><td><span class="badge adapt">改造后借鉴</span></td><td>保留一次“补救”机会，改为每周免费一张，不出售。</td></tr>
+              <tr><td class="t">每日目标</td><td><span class="badge adapt">改造后借鉴</span></td><td>按可用时长分三档，以 XP 计量，另加一个输出型动作门槛。</td></tr>
+              <tr><td class="t">XP / 等级</td><td><span class="badge adapt">改造后借鉴</span></td><td>只做正向计量与阶段感，不绑解锁、不做刷分收益。</td></tr>
+              <tr><td class="t">排行榜 / 联赛</td><td><span class="badge no">不适用</span></td><td>无账号、无后端、用户量小，凑不出真实对手池；还会把注意力推向刷 XP。</td></tr>
+              <tr><td class="t">生命值 hearts</td><td><span class="badge no">不适用</span></td><td>答错就失去练习资格，与“错题是素材”的备考逻辑正面冲突。</td></tr>
+              <tr><td class="t">宝石 / 商店</td><td><span class="badge no">不适用</span></td><td>无付费、无经济系统，引入货币只会制造新的暗黑模式。</td></tr>
+              <tr><td class="t">每日任务</td><td><span class="badge adapt">改造后借鉴</span></td><td>固定 3 个、无倒计时、无随机奖励，放在 v5.2。</td></tr>
+              <tr><td class="t">成就徽章</td><td><span class="badge adapt">改造后借鉴</span></td><td>只做个人里程碑与个人最佳，不做社交徽章。</td></tr>
+              <tr><td class="t">通知</td><td><span class="badge adapt">改造后借鉴</span></td><td>用户主动开启、每天最多 1 条、只陈述事实。</td></tr>
+              <tr><td class="t">吉祥物</td><td><span class="badge no">不适用</span></td><td>成人备考场景里容易幼稚化；拟人化反馈改用“朱批 / 印章”。</td></tr>
+              <tr><td class="t">新手引导 / 定位测试</td><td><span class="badge adapt">改造后借鉴</span></td><td>6 题诊断只给起点周建议，不锁定内容，可重测。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <!-- FACTS -->
+      <section id="facts">
+        <div class="sec-head"><span class="sec-num">01</span><h2>事实基础</h2></div>
+        <p class="sec-desc">先确认多邻国到底怎么做，再谈能不能搬。以下条目来自公开资料，最后统一列出链接与核验日期。</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:52px">编号</th><th>公开资料描述的机制</th><th style="width:74px">来源</th><th style="width:88px">时间</th></tr></thead>
+            <tbody>
+              <tr><td class="num">F1</td><td>主屏被改成一条学习路径：路径上的一个圆圈对应一个技能等级，不同技能的等级交错出现，练习被嵌进路径；每个单元配一份 guidebook。</td><td>S4</td><td>2022-05</td></tr>
+              <tr><td class="num">F2</td><td>单次学习会话约 3–5 分钟，节奏快、题型变化多、即时奖励密集。</td><td>S11</td><td>2025-04</td></tr>
+              <tr><td class="num">F3</td><td>每日目标按 XP 分成 1 / 10 / 20 / 30 / 50 五档，用户可在设置里改。</td><td>S19</td><td>2024–2026</td></tr>
+              <tr><td class="num">F4</td><td>完成一课约 10 XP、复习同一课约 5 XP；数值随版本与订阅状态变化。</td><td>S17</td><td>2021</td></tr>
+              <tr><td class="num">F5</td><td>联赛共 10 级（青铜到钻石），每周按 XP 结算升降级。</td><td>S8 / S3</td><td>2025</td></tr>
+              <tr><td class="num">F6</td><td>每个联赛约 30 人，晋级与降级名额随联赛层级变化（青铜前 20、黄金前 10、蓝宝石以上前 7 等）。</td><td>S9</td><td>2025</td></tr>
+              <tr><td class="num">F7</td><td>免费用户有 5 颗心，答错扣 1 颗；耗尽后不能开始新课，可等待恢复、看广告、用宝石补满，或订阅 Super 获得无限心。</td><td>S2 / S18</td><td>2025</td></tr>
+              <tr><td class="num">F8</td><td>2025 年起，多邻国在部分用户中测试“能量”替代“心”：初始 25 格。关于消耗方式，一处报道称每答一题消耗一格，另一处称仅答错消耗，说明规则仍在小范围测试。</td><td>S18 / S20</td><td>2025</td></tr>
+              <tr><td class="num">F9</td><td>连胜激冻要先用宝石购买并提前装备；断签后还能用宝石买“连胜修复”。</td><td>S1</td><td>2025</td></tr>
+              <tr><td class="num">F10</td><td>Super 订阅包含无限心、额外连胜激冻、无广告与个性化练习。</td><td>S2 / S5</td><td>2025</td></tr>
+              <tr><td class="num">F11</td><td>每日任务每天刷新，多数用户三个，任务类型包括赚取一定 XP、完成若干课等。</td><td>S10</td><td>2025</td></tr>
+              <tr><td class="num">F12</td><td>成就系统包含里程碑徽章与“个人最佳”记录（如单日最高 XP）。</td><td>S6</td><td>未标注</td></tr>
+              <tr><td class="num">F13</td><td>练习提醒由算法从模板池中挑选并做 A/B 测试；多邻国也因“愧疚式通知”被媒体和研究反复讨论。</td><td>S7 / S12 / S13</td><td>2021–2025</td></tr>
+              <tr><td class="num">F14</td><td>入学时可以参加定位测试跳过若干单元；一旦跳过，不能撤销回到起点。</td><td>S16</td><td>2025</td></tr>
+              <tr><td class="num">F15</td><td>Birdbrain 模型预测“学习者答对某题的概率”，同时估计题目难度与学习者水平，并把预测用于下一组题目的选择。</td><td>S15</td><td>2020</td></tr>
+              <tr><td class="num">F16</td><td>学术研究把这类设计的问题概括为“目标漂移”（从掌握转向维护指标）与“游戏化义务”（不打开就内疚），并记录退出摩擦。</td><td>S21 / S22</td><td>2022–2025</td></tr>
+              <tr><td class="num">F17</td><td>多邻国官方把连续记录称为其应用的“基石”，并以此解释每日练习的重要性。</td><td>S14</td><td>未标注</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>三条阅读限制</h3>
+        <div class="grid-3">
+          <div class="card">
+            <div class="field-label">版本差异</div>
+            <p class="small">多邻国同时跑大量 A/B 测试，同一功能在不同地区、账号、订阅状态下的表现不同。F3、F4、F8 的数值只能当示例，不能当行业常量。</p>
+          </div>
+          <div class="card">
+            <div class="field-label">效果证据</div>
+            <p class="small">公开资料能证明“机制存在”，不能证明“机制在申论场景有效”。后者属于推断，本文会明确标注。</p>
+          </div>
+          <div class="card">
+            <div class="field-label">反向信号</div>
+            <p class="small">2025 年用能量替换心的测试，说明连多邻国自己也在修正“答错就惩罚”的机制。这为本文拒绝 hearts 提供了旁证。</p>
+          </div>
+        </div>
+      </section>
+      <!-- MECHANICS -->
+      <section id="mechanics">
+        <div class="sec-head"><span class="sec-num">02</span><h2>机制拆解与判定</h2></div>
+        <p class="sec-desc">每个机制按四段看：它解决什么行为问题、在什么条件下有效、会带来什么副作用，最后落到申论场景的判定。判定为“直接借鉴”的只有两项，其余都需要改造或放弃。</p>
+        <p class="small muted" style="margin-top:-8px;margin-bottom:16px"><span class="fact">事实</span>引述公开资料；<span class="inf">推断</span>是对申论场景的判断。本节的机制描述来自资料，判定与理由均为推断。</p>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M1</span><h4>微单元：把一次学习压到 3–5 分钟</h4><span class="badge keep">直接借鉴</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>“今天要学两小时”会让人干脆不开始。单元足够小，启动成本低于刷一条短视频，学习才可能发生在零碎时间里。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>单元有明确终点（一组十张卡、一道题、一段材料），完成后能立刻看到闭环；单元之间可以独立开始，不依赖上一次的状态。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>碎片化会让人回避需要长时间投入的整篇写作；一组接一组的自动连播会把“学一点”变成“停不下来”。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>直接借鉴，但只覆盖“背、找点、写一段”这类可切碎的动作。审题与成文仍需 20–30 分钟的完整时段，微单元负责把人带到桌前，整篇写作负责真正的输出能力。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M2</span><h4>学习路径：让“下一步”不需要选择</h4><span class="badge adapt">改造后借鉴</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>面对五个 Tab、十七个技能、八组卡片，用户每次打开都要重新决定学什么，决策成本会直接转化为退出。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>路径与真实目标一致；当前节点唯一且明显；完成状态可见；允许回看与跳转，不因一次落后就“卡死”。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>路径容易变成唯一正确答案，削弱自主性；节点铺得过长会制造“永远做不完”的压迫；用解锁制造人为等待则接近付费墙。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>改造后借鉴。12 周就是 12 个单元，每个单元只展示今天的三步；内容不锁定，任何节点都能点开；推荐顺序按掌握率最低的题型动态调整，避免把所有人硬推同一条线。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M3</span><h4>即时反馈：让每次动作都有回声</h4><span class="badge keep">直接借鉴</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>做完不知道对不对，改进就无从发生；反馈延迟到第二天，记忆里只剩“我好像练过”。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>反馈紧贴动作，最好在一秒内出现；内容具体到“下一步改什么”；难度与当前水平匹配，太难会挫败，太简单会无聊。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>只给对错会训练猜测；过度密集的庆祝动画会打断书写；把“答对率”当唯一指标，会让人挑简单题刷。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>直接借鉴，但反馈内容必须换。开放题没有标准对错，能即时给的是字数是否在区间、要点覆盖了几个、用时多少、与上次相比多了什么。这些都指向下一步，不伪装成机器评分。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M4</span><h4>连续打卡：用“别断”换来稳定的打开</h4><span class="badge adapt">改造后借鉴</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>习惯需要固定触发。连续记录把“今天学不学”变成“今天别让它断”，降低每天的决策次数。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>门槛足够低（十分钟就能保底）；记录可见；损失感适中；有一次补救机会；用户开始把“每天练”当成身份的一部分。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>为保天数做无意义动作；生病、出差时被记录绑架；连续天数从手段变成目标，出现“指标维护”而学习没有发生（F16）。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>改造后借鉴。保留连续记录，但以“最低档达标”计数，首页显示“本周 4/7”而不是巨大的天数；不做 23:59 倒计时、不做红色断签警报；连续天数与掌握率并列展示，避免只盯天数。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M5</span><h4>补签与连胜冻结：给中断一次低成本修复</h4><span class="badge adapt">改造后借鉴</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>中断一次后，人容易产生“反正已经断了”的破罐效应，从此彻底放弃。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>补救成本低但有轻微付出；次数有限；必须在断点后尽快使用；补救记录可见，避免变成无感。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>付费补签把用户的懊悔直接变现；无限冻结让连续记录失去意义；补签变成每周惯例后，打卡就不再约束行为。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>改造后借鉴。每周自动发一张免费补签券，不累积、不出售；补签当天要完成一个微单元作为“补作业”；周历上标记“补”，让补救是透明的，不是假装没断过。</p></div>
+          </div>
+        </article>
+        <!-- MECH2 -->
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M6</span><h4>每日目标：把“学多少”变成一个可完成的数</h4><span class="badge adapt">改造后借鉴</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>没有明确的“今天够了”，用户要么学到疲惫，要么刷两张卡就自我安慰。目标把模糊的努力变成可完成的边界。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>目标具体可测；与当天可用时间匹配；完成后有明确收尾；允许随时调低，不把调整视为失败。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>目标过高会连续失败，最后干脆不看；目标过低会制造“我已经努力了”的错觉；以 XP 计量容易诱导刷简单题。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>改造后借鉴。按每天可投入的 10 / 25 / 45 分钟分成三档，对应 30 / 60 / 100 XP；完成条件除了 XP，还要求至少一次输出型动作（练习、错题重做、整篇写作或模考），防止只刷卡片。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M7</span><h4>XP 与等级：让努力有累积感</h4><span class="badge adapt">改造后借鉴</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>12 周的目标太远，单次学习看不见积累。XP 与等级把长期进度压缩成一个每天都会动的数字。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>计量与真实学习量相关；只增不减；等级带来阶段感而非特权；重复做同一件事的收益递减，避免刷分。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>用户会转向“怎么涨 XP 快”，挑简单题、刷已掌握内容；等级焦虑替代掌握焦虑；用付费加速则变成变现工具。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>改造后借鉴。XP 只在“看完答案并自评、复习评分、错题重做、模考交卷”这类有效动作后发放；重复练同一题当天只给少量 XP；等级不绑定任何解锁或特权，数据页同时展示掌握率与错题清零，避免只盯 XP。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M8</span><h4>排行榜与联赛：用社会比较驱动每周投入</h4><span class="badge no">不适用</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>同侪压力能在短期内显著提高打开频率；升降级制造悬念，给“再多做一点”一个具体理由。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>对手池真实且规模足够；水平接近；规则透明；用户在意排名；竞争不会伤害学习质量。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>刷分、挑简单内容、焦虑、尾部用户放弃；新手被高活跃用户碾压；学习目标被“赢过别人”替换。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>不适用。产品是单机 PWA，没有账号与后端，用户量也撑不起真实对手池；成人备考的目标明确，排名带来的外部压力会挤占对内容的注意。替代方案是“个人最佳 + 与上周的自己比”。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M9</span><h4>生命值：用损失厌恶换单次正确率</h4><span class="badge no">不适用</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>让用户珍惜每次作答、减少乱点；资源耗尽后等待恢复，也制造了再次打开的动机。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>错误成本可承受；恢复路径清晰；内容可以反复练；用户对“失去”敏感且不会因此退出。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>惩罚错误会训练逃避：不会的题跳过、拿不准就猜；资源耗尽直接锁住练习，形成付费墙；对本来就怕错的成人学习者，焦虑大于动力。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>不适用。申论的错题是最有价值的训练素材，惩罚错题与产品目标正面冲突；产品没有付费，锁住内容只会让人离开。多邻国自己在 2025 年测试用“能量”替代心（F8），也说明这套机制需要修正。我们用错题回流和具体反馈替代惩罚。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M10</span><h4>宝石与商店：给奖励一个兑换出口</h4><span class="badge no">不适用</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>把零散的奖励积累成可支配资源，让用户为了“买得起”而持续回来；商店也承担变现功能。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>经济系统简单可懂；商品与学习目标一致；免费用户也能稳定获得；价格与收益透明。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>货币通胀、心理账户、限时折扣制造 FOMO；把学习决策变成“怎么花更划算”；付费墙与随机奖励容易滑向赌博式设计。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>不适用。没有付费与后端，引入货币只会增加解释成本和新的焦虑源。需要“收藏感”时，用不可兑换的印章与徽章即可，它们只记录里程碑，不参与任何交易。</p></div>
+          </div>
+        </article>
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M11</span><h4>每日任务：给当天一张三件事的小清单</h4><span class="badge adapt">改造后借鉴</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>长期目标太远，用户需要一个当天就能完成的清单；任务把“今天学了什么”变成可见的勾选。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>任务小且确定；与主线目标一致；每天数量稳定；完成后的反馈明确；不依赖随机运气。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>任务会异化：为了勾选做无关动作；错过一次就觉得“今天废了”；随机任务与限时任务制造不确定与焦虑。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>改造后借鉴。固定三个模板：复习 10 张、完成 2 道练习或 1 道错题重做、累计 20 分钟或保存 1 次复盘。没有倒计时、没有随机、没有付费重抽；奖励是印章，只用于收藏。放到 v5.2，等 XP 与 streak 稳定后再上。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M12</span><h4>成就徽章：把长期里程碑变成可见的收藏</h4><span class="badge adapt">改造后借鉴</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>12 周里大部分日子没有明显变化，里程碑能给“坚持有意义”提供证据；个人最佳则给回访一个理由。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>成就与真实行为绑定；难度分层；展示克制、不打断学习；不能购买或交易。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>出现“成就刷子”；限定成就制造 FOMO；社交徽章把学习变成炫耀；成就数量膨胀后失去意义。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>改造后借鉴。只做 12–14 个个人里程碑：连续 7 / 21 / 50 天、掌握 50 / 100 题、首次模考、错题清零、一组复习全对、整篇写作 800 字等。没有社交徽章、没有限定活动、没有付费购买，也不设“错过就永远拿不到”。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M13</span><h4>通知：把“想起要学”变成外部触发</h4><span class="badge adapt">改造后借鉴</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>再好的计划也怕忘。合适时间的提醒能把打开从“靠记性”变成“被轻轻推一下”。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>时间贴合个人作息；内容具体到最小行动；频率低；随时可关；与用户当下目标一致。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>愧疚式文案、夜间打扰、高频轰炸会直接导致关闭通知甚至卸载；用“你要失去连续记录”施压，属于情绪操控。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>改造后借鉴。默认关闭，用户主动开启；每天最多一条，默认 20:00；内容只陈述剩余量与最小动作，例如“今天还差 22 XP，做一组复习就够”；连续三天忽略就主动建议关闭，避免骚扰。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M14</span><h4>吉祥物：用角色情绪拉近距离</h4><span class="badge no">不适用</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>拟人角色降低工具的距离感，形成记忆点；角色情绪（失望、期待）能把“没打开”变成“辜负了谁”。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>角色与品牌调性一致；用户接受这种亲昵；情绪表达不越界到羞辱；角色与学习内容有关联。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>成人用户容易觉得幼稚；情绪操控会引发反感；角色人格与“备考工具”的专业感冲突；媒体已多次讨论这类“愧疚式”设计（F13）。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>不适用。保留“拟人化反馈”的功能，换掉人格情绪：用朱批、印章、“已阅 / 待补”这类批卷符号，语气像一位克制的批卷老师，不撒娇、不生气、不施压。</p></div>
+          </div>
+        </article>
+
+        <article class="mech">
+          <div class="mech-head"><span class="mech-id">M15</span><h4>新手引导与定位测试：让起点匹配水平</h4><span class="badge adapt">改造后借鉴</span></div>
+          <div class="mech-body">
+            <div class="mfield"><div class="lbl">解决的行为问题</div><p>新用户不知道从哪开始；有基础的人从第一周学起会浪费大量时间，也容易低估产品。</p></div>
+            <div class="mfield"><div class="lbl">生效条件</div><p>测试足够短；结果可信；只给建议、不锁内容；可以撤销或重测；失败不会带来惩罚。</p></div>
+            <div class="mfield"><div class="lbl">副作用与暗黑模式</div><p>测试焦虑；误判导致跳过基础；一旦跳过不能回头（F14），会把误判固化成学习缺口；测试本身变成使用门槛。</p></div>
+            <div class="mfield judge"><div class="lbl">申论判定</div><p><span class="inf">推断</span>改造后借鉴。6 题诊断覆盖五个题型加一道综合，10–15 分钟；结果只生成“建议起点周 + 两个薄弱题型”，由用户确认后写入起始日；随时能改，30 天后可重测；任何内容都不锁定。</p></div>
+          </div>
+        </article>
+      </section>
+      <!-- CONSTRAINTS -->
+      <section id="constraints">
+        <div class="sec-head"><span class="sec-num">03</span><h2>约束如何改变设计</h2></div>
+        <p class="sec-desc">同样的机制，换一群用户、换一个终端，结论就会反过来。下面八条约束是本方案所有“改造”和“不适用”的来源。</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:150px">约束</th><th>对设计的限制</th><th style="width:230px">因此被排除的机制</th></tr></thead>
+            <tbody>
+              <tr><td class="t">成人用户</td><td>语气克制、尊重自主，不撒娇、不羞辱、不把用户当孩子；奖励要有意义感，不能只靠卡通与音效。</td><td>吉祥物情绪、愧疚式通知、幼稚化庆祝</td></tr>
+              <tr><td class="t">目标明确</td><td>所有机制都要服务于“考上”，而不是“多用几分钟”；路径必须对齐考纲与考试日期。</td><td>无限课程、赛季、皮肤收集</td></tr>
+              <tr><td class="t">12 周周期</td><td>奖励节奏按周与阶段设计；必须有明确的结束态；不能让用户在第 13 周无处可去。</td><td>长期赛季、年度排行榜</td></tr>
+              <tr><td class="t">单机 PWA</td><td>所有状态在本地；断网可用；连续记录随设备走，换机要靠备份；通知需要安装到桌面。</td><td>实时对战、云端同步、跨端提醒</td></tr>
+              <tr><td class="t">无后端、无账号</td><td>没有真实对手池、没有好友关系、没有服务端排序；所有“比较”只能是和自己的历史比。</td><td>排行榜、联赛、好友任务、班级</td></tr>
+              <tr><td class="t">用户量小</td><td>任何依赖网络效应的功能都凑不齐参与者；内容与推荐必须靠人工编排与规则。</td><td>社交裂变、组队打卡、UGC 社区</td></tr>
+              <tr><td class="t">内容自编</td><td>路径节点、诊断题、范文都要人工校准；无法复制 Birdbrain 那种大规模数据驱动的自适应。</td><td>AI 自适应出题、自动评分</td></tr>
+              <tr><td class="t">文字练习为主</td><td>即时反馈只能给结构信号：字数、要点覆盖、用时、自评；不能伪装成“答对/答错”。</td><td>对错判定、连击奖励正确率</td></tr>
+              <tr><td class="t">无付费</td><td>所有功能免费；不能用心、能量、宝石、补签制造付费点。</td><td>生命值、能量、宝石商店、订阅</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout flat" style="margin-top:16px">
+          <strong>一个容易被忽略的约束：</strong>申论的“正确”是相对的。同一道概括题，两个 80 分答案的表述可能完全不同。
+          因此任何“即时判定对错”的设计都会误伤，反馈只能描述“覆盖了哪些要点、字数是否在区间、用时是否接近考试节奏”，把最终判断权留给自评。
+        </div>
+      </section>
+
+      <!-- DESIGN -->
+      <section id="design">
+        <div class="sec-head"><span class="sec-num">04</span><h2>落地方案</h2></div>
+        <p class="sec-desc">五个 Tab 保留，改动集中在首页与两处学习界面：首页从“任务清单”变成“今日路径”，复习与练习补上即时反馈，数据页承接 XP、连续记录与成就。下面的界面是结构示意，不是最终视觉。</p>
+
+        <h3>信息架构</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:82px">Tab</th><th>现在</th><th>改后</th><th style="width:200px">明确不做</th></tr></thead>
+            <tbody>
+              <tr><td class="t">首页</td><td>周卡 + 统计 + 目标 + 任务列表（最多 25 条）+ 开始按钮</td><td>距考试天数 + 今日三步路径 + 目标环 + 本周连续 + 每日任务</td><td>不做长列表、不做排行榜、不做红点催促</td></tr>
+              <tr><td class="t">复习</td><td>卡组网格 + 20 张一组 + 三档评分</td><td>5–7 分钟微组、翻牌后才能评分、连对计数、组末小结</td><td>不扣血、不因错题锁卡组、不强制自动翻牌</td></tr>
+              <tr><td class="t">练习</td><td>技能列表 + 单题 20 分钟 + 自评</td><td>技能节点 + 作答工作台（字数、要点覆盖、可暂停计时）+ 即时反馈</td><td>不自动判分、不做“正确率”伪精确、不诱导刷简单题</td></tr>
+              <tr><td class="t">错题</td><td>错题本 + 每日 3 题 + 周末重练</td><td>保持，补“重做后才算掌握”和分页</td><td>不把错题当惩罚，不扣任何资源</td></tr>
+              <tr><td class="t">数据</td><td>雷达图 + 打卡 + 周正确率 + 手册 + 设置</td><td>等级与 XP、连续日历、掌握率、成就墙、周报、个人最佳</td><td>不做排行榜、不做社交分享、不做付费报告</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>四个关键界面</h3>
+        <div class="sketches">
+          <div class="sketch">
+            <div class="sketch-title"><b>首页 · 今日路径</b><span>示意 1</span></div>
+            <div class="phone">
+              <div class="p-status"><span>9:41</span><span>本机</span></div>
+              <div class="p-body">
+                <div class="p-top">
+                  <div>
+                    <div class="day">周三 · 距考试 68 天</div>
+                    <div class="week">第 3 周 · 归纳概括</div>
+                  </div>
+                  <div class="p-avatar">卷</div>
+                </div>
+                <div class="p-goal">
+                  <div class="ring"><i>28<br>XP</i></div>
+                  <div class="p-goal-txt"><b>今日目标 28 / 60 XP</b><span>还差 32 XP · 约 2 道练习</span></div>
+                </div>
+                <div class="p-chips"><span class="p-chip hot">本周 4/7</span><span class="p-chip">连续 12 天</span><span class="p-chip">Lv.7</span></div>
+                <div class="path">
+                  <div class="node done"><div class="dot">已</div><div class="ntxt"><b>复习 · 规范词 10 张</b><span>已完成 · +20 XP</span></div></div>
+                  <div class="node now"><div class="dot">2</div><div class="ntxt"><b>练习 · 答案组织格式</b><span>3 / 10 题 · 约 12 分钟</span></div></div>
+                  <div class="node"><div class="dot">3</div><div class="ntxt"><b>错题重练 · 2 道</b><span>最少 8 分钟</span></div></div>
+                </div>
+                <div class="p-quest"><span>今日任务 2 / 3</span><span>印章 2 枚</span></div>
+                <div class="p-tab"><span class="on">首页</span><span>复习</span><span>练习</span><span>错题</span><span>数据</span></div>
+              </div>
+            </div>
+            <p class="p-note">目标环只表达“今天还差多少”，不做倒计时；路径节点可以自由点开，没有锁定。</p>
+          </div>
+
+          <div class="sketch">
+            <div class="sketch-title"><b>复习 · 5 分钟微组</b><span>示意 2</span></div>
+            <div class="phone">
+              <div class="p-status"><span>9:41</span><span>复习</span></div>
+              <div class="p-body">
+                <div class="p-row"><span>3 / 12</span><span>连对 5 · 本组 +6 XP</span></div>
+                <div class="p-bar" style="margin-bottom:9px"><i style="width:25%"></i></div>
+                <div class="fc">
+                  <div class="tag">规范词</div>
+                  <div class="word">让大家知道</div>
+                  <div class="hint">点击翻牌 · 读完再评分</div>
+                </div>
+                <div class="p-rate">
+                  <div>忘了<em>10 分钟</em></div>
+                  <div>模糊<em>1 天</em></div>
+                  <div class="good">记住了<em>6 天</em></div>
+                </div>
+                <div class="p-fb">记住了 · 6 天后再见 · +2 XP</div>
+                <div class="p-quest" style="margin-top:9px"><span>本组回流 1 张</span><span>约 4 分钟完成</span></div>
+                <div class="p-tab"><span>首页</span><span class="on">复习</span><span>练习</span><span>错题</span><span>数据</span></div>
+              </div>
+            </div>
+            <p class="p-note">未翻牌时三个评分按钮不可用；标“忘了”的卡在本组末尾再出现一次，组末小结显示覆盖张数与连对峰值。</p>
+          </div>
+          <div class="sketch">
+            <div class="sketch-title"><b>练习 · 作答工作台</b><span>示意 3</span></div>
+            <div class="phone">
+              <div class="p-status"><span>9:41</span><span>练习</span></div>
+              <div class="p-body">
+                <div class="p-row"><span>第 3 题 / 10 · 归纳概括</span><span class="p-timer">14:32 暂停</span></div>
+                <div class="p-q">材料中写道：“街道联合住建、城管入户征求意见，新增停车位 320 个。”请概括该地做法，不超过 200 字。</div>
+                <div class="p-area">
+                  街道联合住建、城管等部门入户征求意见，新增停车位 320 个，改造雨污管网 12 公里，腾退闲置用房建设社区食堂……
+                  <span class="wc">210 / 200 字</span>
+                </div>
+                <div class="p-ref"><b>要点覆盖 3 / 4</b><br>还差“资金保障” · 用时 14:32 · 比上次多 1 个要点</div>
+                <div class="p-rate">
+                  <div>需再练<em>进错题本</em></div>
+                  <div class="good">基本掌握<em>+10 XP</em></div>
+                  <div>掌握<em>+10 XP</em></div>
+                </div>
+                <div class="p-quest" style="margin-top:8px"><span>本题不扣任何资源</span><span>随时可暂停</span></div>
+                <div class="p-tab"><span>首页</span><span>复习</span><span class="on">练习</span><span>错题</span><span>数据</span></div>
+              </div>
+            </div>
+            <p class="p-note">字数与要点覆盖只作提示，不自动判分；超字数用主色提醒，不用红色叉号；背后计时可暂停，切后台自动停。</p>
+          </div>
+
+          <div class="sketch">
+            <div class="sketch-title"><b>数据 · 等级、连续与成就</b><span>示意 4</span></div>
+            <div class="phone">
+              <div class="p-status"><span>9:41</span><span>数据</span></div>
+              <div class="p-body">
+                <div class="p-lv">
+                  <div class="lv">7</div>
+                  <div style="flex:1">
+                    <b>Lv.7 · 筑基期</b>
+                    <span>总 1,860 XP · 距 Lv.8 还差 240</span>
+                    <div class="p-bar"><i style="width:20%"></i></div>
+                  </div>
+                </div>
+                <div class="p-row"><span>近 4 周</span><span>本周 4 / 7 天</span></div>
+                <div class="cal">
+                  <i class="on"></i><i class="on"></i><i class="light"></i><i class="on"></i><i class="repair"></i><i class="on"></i><i class="on"></i>
+                  <i class="on"></i><i class="on"></i><i class="on"></i><i class="light"></i><i class="on"></i><i class="on"></i><i></i>
+                  <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="light"></i><i class="on"></i><i class="on"></i>
+                  <i class="on"></i><i class="light"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i>
+                </div>
+                <div class="p-mini">
+                  <div><b>62%</b><span>掌握率</span></div>
+                  <div><b>8</b><span>错题清零</span></div>
+                  <div><b>12</b><span>连续天数</span></div>
+                </div>
+                <div class="p-row" style="margin-top:9px"><span>成就</span><span>7 / 14</span></div>
+                <div class="p-badges"><i>7天</i><i>50题</i><i>首考</i><i>+</i></div>
+                <div class="p-note">没有排行榜，只和上周的自己比。深色为达标，浅色为学习未达标，斜纹为补签。</div>
+                <div class="p-tab"><span>首页</span><span>复习</span><span>练习</span><span>错题</span><span class="on">数据</span></div>
+              </div>
+            </div>
+            <p class="p-note">等级只做阶段感，不绑定任何解锁；连续天数与掌握率并列，避免把“天数”当成唯一成绩。</p>
+          </div>
+        </div>
+        <!-- DESIGN_RULES -->
+        <h3>首页怎么改</h3>
+        <div class="card">
+          <p>首屏只回答一个问题：今天做什么。顶部一行给时间坐标——“周三 · 距考试 68 天”“第 3 周 · 归纳概括”；中间是三个节点，当前节点放大并高亮；下面是目标环、本周连续与每日任务。</p>
+          <ul class="plain">
+            <li>节点固定为三类：复习一组、练一个技能、重练错题。每天最多三步，第 11–12 周也不再铺开 25 条任务。</li>
+            <li>完成判定改成行为事实：复习节点看“今日该卡组是否复习满 10 张”，练习节点看“今日该技能是否练满 3 题”，错题节点看“今日是否重练 1 道”。有未学卡的卡组不会显示完成。</li>
+            <li>节点可自由点开，不做锁定。顺序只是建议，用户想先练作文可以直接去。</li>
+            <li>超过 12 周显示“12 周已完成，进入自由冲刺”，节点变成“错题 + 模考 + 掌握率最低的题型”，不再假装还在第 12 周。</li>
+            <li>目标环显示“28 / 60 XP”，不显示倒计时，不显示“今天不学就断签”。</li>
+          </ul>
+        </div>
+
+        <h3>复习怎么改</h3>
+        <div class="card">
+          <p>一组 10–12 张，目标 5–7 分钟。翻牌之前三个评分按钮不可点，避免没看答案就标“记住了”；标“忘了”的卡插入队尾，每组最多回流一次；连续两次以上非“忘了”的评分累计连对，连对只记录、不给资源。</p>
+          <ul class="plain">
+            <li>评分按钮直接写出下次间隔：忘了 10 分钟、模糊 1 天、记住了 6 天。用户看得见选择的后果。</li>
+            <li>组末小结显示：覆盖张数、用时、连对峰值、回流张数，配一句“这组够了”。不自动开始下一组。</li>
+            <li>10 秒读题条只做提示，到点高亮“可翻牌”，不强制翻面；设置里可关。</li>
+            <li>复习记录继续走现有 SM-2，新增的连对与 XP 只做展示，不改变算法。</li>
+          </ul>
+        </div>
+
+        <h3>练习怎么改</h3>
+        <div class="card">
+          <p>作答区下方常驻“字数 210 / 建议 200”，超过 ±10% 用主色提醒。计时从进入题目开始，可暂停，切后台自动暂停；查看答案时显示“要点覆盖 3 / 4”和遗漏的要点名，不显示“正确/错误”。</p>
+          <ul class="plain">
+            <li>要点切分沿用 <code>ref</code> 里的 ①②、分号、句号与换行，归一化后匹配；只作提示，不写回自评结果。</li>
+            <li>自评仍由用户完成。选择“需再练”进错题本，并让该题在本组末尾再出现一次；不扣任何资源。</li>
+            <li>XP 在自评后发放：首次 10 XP，当日重复 3 XP；刷新页面不重复发放。</li>
+            <li>整篇写作（后续版本）沿用同一套工作台，但目标是 800–1000 字，计时以 60 分钟为单位。</li>
+          </ul>
+        </div>
+
+        <h3>数据怎么改</h3>
+        <div class="card">
+          <p>数据页承担“长期进度”的叙事：等级与 XP、连续日历、掌握率、成就墙、周报。所有比较都指向自己的历史，不做人与人之间的排名。</p>
+          <ul class="plain">
+            <li>等级：每 300 XP 升一级，最高 20 级，分五段（起步、筑基、强化、冲刺、应考）。等级只增不减，不绑定任何内容解锁。</li>
+            <li>连续日历：一格一天，深色为达标、浅色为学习未达标、金色斜纹为补签、空白为未学习。默认展示近 4 周，可展开到 12 周。</li>
+            <li>周报：本周 XP、有效时长、掌握率变化、错题清零数、下周建议两个题型。周日生成，只保存在本地。</li>
+            <li>个人最佳：单日最高 XP、最长连对、最快一组复习。用“自己的纪录”替代排行榜。</li>
+            <li>成就墙：12–14 个个人里程碑，点亮后只展示，不弹全屏、不发奖励货币。</li>
+          </ul>
+        </div>
+        <h3>文案调性</h3>
+        <p>多邻国的文案靠人格与情绪制造记忆点，这套语气搬到成人备考里会显得轻佻。我们保留“短、具体、有回应”，去掉评判、夸张与损失感。整体语气接近一位批卷老师：指出问题，给下一步，不评价人。</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:40%">多邻国式表达</th><th>申论场景改写</th><th style="width:150px">原则</th></tr></thead>
+            <tbody>
+              <tr><td>你让 Duo 失望了</td><td>今天没练，明天从一组复习开始。</td><td>不评判人格</td></tr>
+              <tr><td>连续 37 天，别断在这里</td><td>本周已练 4 / 7 天，还差 1 天达标。</td><td>陈述事实，不制造损失</td></tr>
+              <tr><td>太棒了！完美！</td><td>要点覆盖 3 / 4，比上次多 1 个。</td><td>具体优于夸张</td></tr>
+              <tr><td>你的好友超过了你</td><td>不使用。周报只和上周的你比。</td><td>不制造社交压力</td></tr>
+              <tr><td>再练 5 分钟就开宝箱</td><td>这组结束了，今天可以收工。</td><td>不做变量奖励</td></tr>
+              <tr><td>错误！扣 1 颗心</td><td>漏了“资金保障”，已加入错题本，本组末尾再练一次。</td><td>错误是信息，不是惩罚</td></tr>
+              <tr><td>限时双倍 XP，错过再等一周</td><td>不使用。XP 规则固定，随时可查。</td><td>不制造虚假紧迫</td></tr>
+              <tr><td>你已经 3 天没来了</td><td>回来就好，先从 10 张卡开始。</td><td>不羞辱</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small muted" style="margin-top:8px">四条写作规则：一句话只做一件事；给数字（字数、要点、天数）；少用感叹号；不把“没做”写成“失败”。</p>
+
+        <h3>奖励与提醒的节奏</h3>
+        <div class="timeline">
+          <div class="phase">
+            <span class="phase-tag">每次动作</span>
+            <div><b>0.2 秒内给回声</b><p>评分或自评后立刻出现一行具体反馈与 XP，配一次可关闭的轻微动效。不给全屏庆祝，不打断下一步。</p></div>
+          </div>
+          <div class="phase">
+            <span class="phase-tag">每组结束</span>
+            <div><b>5–7 分钟一次小结</b><p>覆盖张数、用时、连对峰值、回流张数，加一句“这组够了”。下一组由用户主动点，不自动连播。</p></div>
+          </div>
+          <div class="phase">
+            <span class="phase-tag">每日达标</span>
+            <div><b>目标环闭合，一句话收尾</b><p>“今天达标，60 / 60 XP。”不弹全屏、不发随机奖励；未达标只显示“还差 22 XP”，不显示失败。</p></div>
+          </div>
+          <div class="phase">
+            <span class="phase-tag">每周日</span>
+            <div><b>一份只给自己看的周报</b><p>本周 XP、有效时长、掌握率变化、错题清零、下周两个建议题型。没有排名、没有分享按钮。</p></div>
+          </div>
+          <div class="phase">
+            <span class="phase-tag">每四周 / 结束</span>
+            <div><b>阶段徽章与收尾</b><p>第 4、8、12 周各发一枚阶段徽章；第 12 周给一份总结与三条后续建议，不自动续期、不制造“再来一轮”的挽留。</p></div>
+          </div>
+        </div>
+
+        <h3>提醒的默认配置</h3>
+        <div class="card">
+          <ul class="plain">
+            <li>默认关闭。用户在第 3 次学习后才会看到一次询问：“要不要每天 20:00 提醒你练 10 分钟？”拒绝后不再问。</li>
+            <li>开启后每天最多 1 条，仅在当天未达标时发送；内容只写剩余量与最小动作，例如“今天还差 22 XP，做一组复习就够”。</li>
+            <li>22:00–08:00 不发送；连续 3 天忽略后主动建议关闭；用户关闭后不重试、不换文案再发。</li>
+            <li>不发送断签警告、不发送“最后机会”、不使用吉祥物口吻；iOS 未安装到主屏时先显示安装引导，不假装能推送。</li>
+          </ul>
+        </div>
+      </section>
+      <!-- RULES -->
+      <section id="rules">
+        <div class="sec-head"><span class="sec-num">05</span><h2>目标、XP 与连续记录规则</h2></div>
+        <p class="sec-desc">规则要能被用户一句话复述，否则就会变成新的负担。这里把三个数字定死：每天多少 XP、每个动作多少 XP、连续记录怎么算。</p>
+
+        <h3>每日目标三档</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:90px">档位</th><th style="width:88px">可用时长</th><th style="width:78px">目标 XP</th><th>大致构成</th><th style="width:170px">适合</th></tr></thead>
+            <tbody>
+              <tr><td class="t">轻量</td><td>10–15 分钟</td><td class="num">30</td><td>10 张卡（20）+ 1 道练习（10）</td><td>工作日通勤、加班日</td></tr>
+              <tr><td class="t">标准</td><td>25–30 分钟</td><td class="num">60</td><td>10 张卡（20）+ 3 道练习（30）+ 1 道错题（8）+ 1 次复盘（2）</td><td>默认档，大多数备考日</td></tr>
+              <tr><td class="t">冲刺</td><td>45–60 分钟</td><td class="num">100</td><td>10 张卡（20）+ 5 道练习（50）+ 2 道错题（16）+ 材料/规范词（6–8）+ 复盘（4）</td><td>周末、冲刺期</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small muted" style="margin-top:8px">完成条件 = XP 达到所选档位 + 至少一次输出型动作（练习、错题重做、整篇写作或模考）。只刷卡片不算完成。首次引导询问“每天能投入多久”，据此选档；之后随时可改，改档不影响已获得的 XP。</p>
+
+        <h3>XP 发放表</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:150px">动作</th><th style="width:70px">XP</th><th>计数规则</th></tr></thead>
+            <tbody>
+              <tr><td class="t">复习 1 张卡</td><td class="num">2</td><td>当日首次 2，重复复习 1；单卡单日最多计 3 次</td></tr>
+              <tr><td class="t">微练习 1 题</td><td class="num">10</td><td>必须看完答案并自评；同日重复 3 XP，最多计 2 次</td></tr>
+              <tr><td class="t">错题重做 1 道</td><td class="num">8</td><td>同一错题 12 小时内只计 1 次；需重新作答</td></tr>
+              <tr><td class="t">材料阅读 1 段</td><td class="num">6</td><td>完成标签勾选与自评</td></tr>
+              <tr><td class="t">规范词 1 条</td><td class="num">4</td><td>完成改写并看参考表达</td></tr>
+              <tr><td class="t">模考交卷</td><td class="num">60</td><td>中途退出不计；至少完成 2 个分项</td></tr>
+              <tr><td class="t">整篇写作提交</td><td class="num">40</td><td>字数达到要求的 80% 才计</td></tr>
+              <tr><td class="t">保存 1 次复盘</td><td class="num">2</td><td>有标签或一句话；同日最多 3 次</td></tr>
+              <tr><td class="t">完成诊断测试</td><td class="num">20</td><td>一次性</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small muted" style="margin-top:8px">没有“每日首次登录”奖励，没有随机翻倍，也没有连续登录加成。XP 只回答“今天做了多少有效动作”，不做排名，不换任何东西。</p>
+
+        <h3>等级</h3>
+        <p>每 300 XP 升一级，上限 20 级，分为起步（1–4）、筑基（5–8）、强化（9–12）、冲刺（13–16）、应考（17–20）五段。等级只增不减，只出现在数据页与首页的小徽标里，不绑定任何内容、主题或功能。等级页放在第 2 批（D4），本轮只记录 XP，不展示等级；老用户迁移时按历史学习量一次性折算，上限 1000 XP，并标注“历史折算”，避免从零开始的心理落差。</p>
+
+        <h3>连续记录与补签</h3>
+        <div class="grid-2">
+          <div class="card">
+            <div class="field-label">计数规则</div>
+            <ul class="plain">
+              <li>打卡线是 30 XP + 1 次输出型动作，与所选目标档无关。选了冲刺档但只完成轻量，连续记录不断，只是当天不算“达标”。</li>
+              <li>首页显示“本周 4 / 7 天”和“连续 12 天”，前者在前。周历用四种状态：达标、学习未达标、补签、未学习。</li>
+              <li>不做 23:59 倒计时、不做红色断签警报、不显示“你将失去 37 天”。断签后第二天从 1 开始，最长记录保留。</li>
+            </ul>
+          </div>
+          <div class="card">
+            <div class="field-label">补签规则</div>
+            <ul class="plain">
+              <li>每周一自动发 1 张补签券，最多存 1 张，不累积、不出售、不能用 XP 兑换。</li>
+              <li>只能补“昨天”。如果昨天之前也断了，补签不恢复连续，只把该日标为学习日，连续从今天重新计。</li>
+              <li>补签当天要完成一个微单元（≥10 XP）作为“补作业”；补签本身不发 XP，周历标“补”。</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>防重复与防刷</h3>
+        <div class="card">
+          <p>所有 XP 事件用 <code>日期 | 动作 | 对象 id | 第几次</code> 作为幂等键写入 <code>xpEvents</code>，刷新、切页、重新渲染都不会重复发放；同一题当天第 3 次以后不再计 XP；已掌握的题重复练只给 3 XP，引导用户去练薄弱项而不是刷熟悉的题。XP 不设每日硬上限，但超过目标 2 倍后不再出现任何庆祝反馈，只记录数字。</p>
+        </div>
+      </section>
+      <!-- STORAGE -->
+      <section id="storage">
+        <div class="sec-head"><span class="sec-num">06</span><h2>本地存储字段</h2></div>
+        <p class="sec-desc">新增状态统一收在 <code>state.gamification</code> 下，避免把顶层字段继续摊大。所有新增字段都可缺省，旧备份导入后按默认值补齐。</p>
+
+        <pre><code>state.version = 6
+
+state.gamification = {
+  xp: {
+    total: 1860,
+    daily: { "2026-12-27": 28 },              // 近 365 天
+    events: { "2026-12-27|card|v1|1": 2 }     // 幂等键，最多 500 条
+  },
+  goal: {
+    tier: "standard",                          // light | standard | sprint
+    targetXp: 60,
+    updatedAt: 0
+  },
+  streak: {
+    current: 12,
+    best: 21,
+    lastQualified: "2026-12-26",
+    repair: { weekKey: "2026-W52", used: false, forDate: null }
+  },
+  quests: {
+    date: "2026-12-27",                        // v5.2 启用
+    items: [{ id: "review10", progress: 6, target: 10, done: false }],
+    stamps: 2
+  },
+  achievements: {
+    unlocked: ["streak7", "master50"],
+    records: { bestDailyXp: 96, bestCombo: 11, bestGroupSec: 268 }
+  },
+  diagnostics: {
+    takenAt: 0,
+    suggestedWeek: 3,
+    weakTypes: ["综合分析题", "大作文"]
+  },
+  path: {
+    startWeek: 3,
+    lastNode: "s1-4",
+    hiddenNodes: []
+  },
+  prefs: {
+    sound: false,
+    haptic: true,
+    reminder: { enabled: false, time: "20:00", lastSentAt: null, ignoredDays: 0 }
+  }
+}</code></pre>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:170px">字段</th><th>用途</th><th style="width:190px">上限与清理</th></tr></thead>
+            <tbody>
+              <tr><td class="t">xp.total</td><td>等级与总进度</td><td>只增不减</td></tr>
+              <tr><td class="t">xp.daily</td><td>按天汇总，供周报与日历</td><td>保留 365 天</td></tr>
+              <tr><td class="t">xp.events</td><td>幂等键，防止重复发放</td><td>保留最近 500 条</td></tr>
+              <tr><td class="t">goal</td><td>当前档位与目标值</td><td>单条，覆盖更新</td></tr>
+              <tr><td class="t">streak</td><td>连续天数、最长记录、最后达标日、本周补签状态</td><td>单条，周切换时重置补签</td></tr>
+              <tr><td class="t">quests</td><td>每日三个任务的进度与印章</td><td>只保留当天，跨天重置</td></tr>
+              <tr><td class="t">achievements</td><td>已解锁徽章与个人最佳</td><td>固定长度数组</td></tr>
+              <tr><td class="t">diagnostics</td><td>诊断结果与建议起点</td><td>单条，可重测覆盖</td></tr>
+              <tr><td class="t">path</td><td>起点周、最后节点、隐藏节点</td><td>小数组</td></tr>
+              <tr><td class="t">prefs</td><td>声音、振动、提醒开关与时间</td><td>单条</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>迁移与兼容</h3>
+        <div class="card">
+          <ul class="plain">
+            <li>版本号升到 6，<code>sanitizeState</code> 为每个新字段提供默认值；旧备份（v4/v5）导入后自动补齐，不丢原有练习、错题、卡片记录。</li>
+            <li>连续记录从 <code>studyDates</code> 反推：当前连续 = 现有 <code>getStreak()</code>，最长记录先取当前值，最后达标日取最近一个学习日。</li>
+            <li>历史 XP 一次性折算：已掌握题 ×10 + 已复习卡 ×2 + 模考次数 ×60，上限 1000，标记“历史折算”。</li>
+            <li>页面进入时若发现 <code>events</code> 超过 500 条或 <code>daily</code> 超过 365 天，按时间裁剪；裁剪不影响 <code>total</code>。</li>
+            <li>备份文件继续导出整个 <code>state</code> 与 <code>sr</code>，新增字段自动包含；导入时沿用现有清洗流程，并对 XP、目标档位、连续天数做范围校验。</li>
+          </ul>
+        </div>
+
+        <div class="callout warn" style="margin-top:14px">
+          <strong>与 P0-2 的关系：</strong>这些字段每天都会写。写入失败若仍只弹一次 toast，用户会看到 XP 涨了、刷新后归零，比没有 XP 更伤信任。存储可靠性必须先于本方案上线，或与之同批上线。
+        </div>
+      </section>
+      <section id="merge">
+        <div class="sec-head"><span class="sec-num">07</span><h2>与 v5 改进清单合并</h2></div>
+        <p class="sec-desc">多邻国方向没有推翻原清单，而是把其中四项合并成更完整的产品机制，并新增连续记录与目标档位。下面按批次重排，优先级以本表为准。</p>
+
+        <div class="grid-3">
+          <div class="card"><div class="field-label">被合并</div><p class="small">P0-3 并入 D1 今日路径；P0-4 与 P1-1 并入 D2 即时反馈；P2-1 并入 D3；P2-2 并入 D5；P2-3 并入 D7；P2-4 并入 D8。</p></div>
+          <div class="card"><div class="field-label">优先级变化</div><p class="small">P1-1 从“值得做”升为 P0（并入 D2）；P2-1 从“以后”升为 P1（并入 D3）；P2-2 仍为 P2，但有了明确的承载位置。</p></div>
+          <div class="card"><div class="field-label">不变</div><p class="small">P0-5 主键迁移仍是内容扩展的前置条件；P1-7 整篇写作仍是最大内容缺口；P1-2 错题闭环、P1-6 模考结构化保持原批次。</p></div>
+        </div>
+
+        <div class="table-wrap" style="margin-top:16px">
+          <table>
+            <thead><tr><th style="width:62px">编号</th><th>内容</th><th style="width:58px">优先级</th><th style="width:78px">批次</th><th style="width:210px">变化</th></tr></thead>
+            <tbody>
+              <tr class="group-row"><td colspan="5">第 1 批 · 本轮 v5.0</td></tr>
+              <tr><td class="num">R1 / P0-1</td><td>复制按钮与内联事件修复</td><td><span class="badge p0">P0</span></td><td>第 1 批</td><td>原样保留，作为一切反馈文案的前提</td></tr>
+              <tr><td class="num">R2 / P0-2</td><td>存储可靠性：写入阻断、体积治理、快照</td><td><span class="badge p0">P0</span></td><td>第 1 批</td><td>新增 XP/streak 后重要性上升</td></tr>
+              <tr><td class="num">R3 / D1</td><td>首页“今日路径”：三个节点、目标环、连续周历</td><td><span class="badge p0">P0</span></td><td>第 1 批</td><td>吸收 P0-3 的任务判定与限流</td></tr>
+              <tr><td class="num">R4 / D2</td><td>即时反馈闭环：复习门控与回流、练习字数与要点覆盖</td><td><span class="badge p0">P0</span></td><td>第 1 批</td><td>吸收 P0-4 与 P1-1</td></tr>
+              <tr><td class="num">R5 / D3</td><td>温和连续与三档每日目标</td><td><span class="badge p1">P1</span></td><td>第 1 批</td><td>吸收 P2-1，新增补签规则</td></tr>
+
+              <tr class="group-row"><td colspan="5">第 2 批 · v5.1（内容与正确性）</td></tr>
+              <tr><td class="num">P0-5</td><td>练习记录稳定主键与 v4→v6 迁移</td><td><span class="badge p0">P0</span></td><td>第 2 批</td><td>内容扩展的前置条件，必须先做</td></tr>
+              <tr><td class="num">P1-12</td><td>内容质量门槛与“反馈这题”</td><td><span class="badge p1">P1</span></td><td>第 2 批</td><td>先于新内容上线</td></tr>
+              <tr><td class="num">P1-7</td><td>整篇写作区与 8–10 道整篇题</td><td><span class="badge p1">P1</span></td><td>第 2 批</td><td>沿用 D2 的工作台</td></tr>
+              <tr><td class="num">D6</td><td>6 题诊断与建议起点周</td><td><span class="badge p1">P1</span></td><td>第 2 批</td><td>新增，依赖整篇题与标签体系</td></tr>
+              <tr><td class="num">P1-2</td><td>错题闭环：重做才算掌握</td><td><span class="badge p1">P1</span></td><td>第 2 批</td><td>吸收 D2 的软反馈</td></tr>
+              <tr><td class="num">D4</td><td>XP 等级与阶段徽章</td><td><span class="badge p1">P1</span></td><td>第 2 批</td><td>新增，等 XP 计数稳定后再显示等级</td></tr>
+
+              <tr class="group-row"><td colspan="5">第 3 批 · v5.2（体验与可用性）</td></tr>
+              <tr><td class="num">P1-3</td><td>备份合并导入与导入前快照</td><td><span class="badge p1">P1</span></td><td>第 3 批</td><td>连续记录随设备走，备份更重要</td></tr>
+              <tr><td class="num">P1-4</td><td>hash 路由与刷新恢复</td><td><span class="badge p1">P1</span></td><td>第 3 批</td><td>路径节点增多后更需要</td></tr>
+              <tr><td class="num">P1-5</td><td>真实学习时长与打卡覆盖</td><td><span class="badge p1">P1</span></td><td>第 3 批</td><td>D3 先按 XP 计，时长在此补齐</td></tr>
+              <tr><td class="num">P1-8</td><td>PWA 安装、PNG 图标与离线提示</td><td><span class="badge p1">P1</span></td><td>第 3 批</td><td>提醒功能依赖安装，因此排在 D7 前</td></tr>
+              <tr><td class="num">P1-9</td><td>键盘、读屏与弹窗语义</td><td><span class="badge p1">P1</span></td><td>第 3 批</td><td>新组件一并补齐</td></tr>
+              <tr><td class="num">P1-10</td><td>复盘记录可回看与搜索</td><td><span class="badge p1">P1</span></td><td>第 3 批</td><td>D2 产生更多复盘后可展示</td></tr>
+              <tr><td class="num">P1-11</td><td>数据口径与作答历史</td><td><span class="badge p1">P1</span></td><td>第 3 批</td><td>与 D4 的 XP 并列展示，避免只看 XP</td></tr>
+              <tr><td class="num">P1-6</td><td>模考分项计时与复盘卡</td><td><span class="badge p1">P1</span></td><td>第 3 批</td><td>复用 D2 的计时与字数</td></tr>
+
+              <tr class="group-row"><td colspan="5">第 4 批 · v5.3（激励扩展）</td></tr>
+              <tr><td class="num">D5</td><td>每日三任务与个人成就墙</td><td><span class="badge p2">P2</span></td><td>第 4 批</td><td>吸收 P2-2，等 XP/streak 稳定</td></tr>
+              <tr><td class="num">D7</td><td>可选本地提醒</td><td><span class="badge p2">P2</span></td><td>第 4 批</td><td>吸收 P2-3，依赖 P1-8</td></tr>
+              <tr><td class="num">D8</td><td>周报与个人最佳</td><td><span class="badge p2">P2</span></td><td>第 4 批</td><td>吸收 P2-4，数据页扩展</td></tr>
+
+              <tr class="group-row"><td colspan="5">以后</td></tr>
+              <tr><td class="num">P2-5</td><td>全局搜索</td><td><span class="badge p2">P2</span></td><td>以后</td><td>不变</td></tr>
+              <tr><td class="num">P2-6</td><td>导出 CSV / Anki</td><td><span class="badge p2">P2</span></td><td>以后</td><td>不变</td></tr>
+              <tr><td class="num">P2-7</td><td>阅读设置</td><td><span class="badge p2">P2</span></td><td>以后</td><td>不变</td></tr>
+              <tr><td class="num">P2-8</td><td>手册收藏与批注</td><td><span class="badge p2">P2</span></td><td>以后</td><td>不变</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <!-- ACCEPTANCE -->
+        <h3>本轮五项验收</h3>
+
+        <article class="item">
+          <div class="item-head"><span class="item-id">R1</span><h4>复制按钮与内联事件</h4><span class="badge p0">P0</span><span class="size s">小</span></div>
+          <div class="item-body">
+            <div class="field">
+              <div class="field-label">验收标准</div>
+              <ul>
+                <li>任意参考答案（含引号、换行、括号）点“复制”都能成功写入剪贴板并提示，控制台无报错。</li>
+                <li>任务行、卡组、技能行、错题操作改为 <code>data-action</code> 后，点击行为与改造前完全一致。</li>
+                <li><code>node smoke-test.js</code> 新增规则后，能拦住 <code>onclick="...${...}"</code> 形式的动态内联事件。</li>
+              </ul>
+            </div>
+            <div class="field"><div class="field-label">依赖</div><p class="small">无。先做，后续文案才能自由使用引号与换行。</p></div>
+          </div>
+        </article>
+
+        <article class="item">
+          <div class="item-head"><span class="item-id">R2</span><h4>存储可靠性</h4><span class="badge p0">P0</span><span class="size m">中</span></div>
+          <div class="item-body">
+            <div class="field">
+              <div class="field-label">验收标准</div>
+              <ul>
+                <li>用脚本填满 localStorage 后继续答题：顶部出现常驻提示与“立即导出”，裁剪后恢复可写。</li>
+                <li>刷新后数据与提示出现前一致，不存在“显示已保存、实际丢失”的情况。</li>
+                <li>正常数据量（低于 2.5MB）不触发裁剪，历史条数不变。</li>
+                <li>数据体检显示当前体积、最近保存时间与上次备份时间；同类错误只提示一次。</li>
+              </ul>
+            </div>
+            <div class="field"><div class="field-label">依赖</div><p class="small">无。必须与 R5 同批或早于 R5，否则 XP 与连续记录会放大丢数据的后果。</p></div>
+          </div>
+        </article>
+
+        <article class="item">
+          <div class="item-head"><span class="item-id">R3</span><h4>首页“今日路径”</h4><span class="badge p0">P0</span><span class="size m">中</span></div>
+          <div class="item-body">
+            <div class="field">
+              <div class="field-label">验收标准</div>
+              <ul>
+                <li>首页顶部显示“距考试 n 天”与“第 n 周 · 当前主题”，起始日或考试日缺失时有明确引导。</li>
+                <li>今日固定三个节点，当前节点高亮；完成态由行为事实驱动，不靠字符串匹配。</li>
+                <li>某卡组有未学卡但当日无到期卡时，不会显示完成。</li>
+                <li>第 11、12 周首页仍为三个节点；起始日超过 84 天时显示结束态，不再显示“第 12 周”。</li>
+                <li>5 人可用性测试中，至少 4 人能在 5 秒内说出“今天先做什么”。</li>
+              </ul>
+            </div>
+            <div class="field"><div class="field-label">依赖</div><p class="small">R2（完成态要实时落盘）。考试日期字段需新增到设置与引导。</p></div>
+          </div>
+        </article>
+
+        <article class="item">
+          <div class="item-head"><span class="item-id">R4</span><h4>即时反馈闭环</h4><span class="badge p0">P0</span><span class="size m">中</span></div>
+          <div class="item-body">
+            <div class="field">
+              <div class="field-label">验收标准</div>
+              <ul>
+                <li>复习未翻牌时三个评分按钮不可用，键盘 1/2/3 同步失效；标“忘了”的卡在本组末尾再出现一次，且每组每卡最多回流一次。</li>
+                <li>连对计数在“模糊/记住了”时累加，在“忘了”时归零；组末小结显示覆盖张数、用时、连对峰值、回流张数。</li>
+                <li>练习答题区实时显示“字数 n / 建议 m”，超出 ±10% 变色；计时可暂停，切后台 5 分钟回来不扣时间。</li>
+                <li>查看答案后显示“要点覆盖 3 / 4”与遗漏要点名，不显示对错判决。</li>
+                <li>全程没有 hearts、能量、锁题或“答错扣资源”；XP 事件刷新后不重复发放。</li>
+              </ul>
+            </div>
+            <div class="field"><div class="field-label">依赖</div><p class="small">R1（按钮事件）、R2（反馈与 XP 落盘）。要点切分复用现有 <code>normalizeText</code> 与 <code>ref</code> 结构。</p></div>
+          </div>
+        </article>
+
+        <article class="item">
+          <div class="item-head"><span class="item-id">R5</span><h4>温和连续与三档目标</h4><span class="badge p1">P1</span><span class="size m">中</span></div>
+          <div class="item-body">
+            <div class="field">
+              <div class="field-label">验收标准</div>
+              <ul>
+                <li>设置与引导提供 30 / 60 / 100 XP 三档；改档立即生效，已获得 XP 不清零。</li>
+                <li>完成条件为“XP 达线 + 至少一次输出型动作”；只刷卡片时目标环不闭合。</li>
+                <li>连续记录以 30 XP + 输出动作计；首页显示“本周 4 / 7 天”与“连续 12 天”；断签不出现红色警报或损失文案。</li>
+                <li>每周一张免费补签券，只能补昨天，补签当天需完成一个微单元；周历标记“补”，补签不发 XP。</li>
+                <li>同一动作刷新、切页、重复渲染不重复加 XP；同题当日第 3 次起不再计 XP。</li>
+                <li>老用户迁移后，历史折算不超过 1000 XP；连续天数与原有打卡记录一致。</li>
+              </ul>
+            </div>
+            <div class="field"><div class="field-label">依赖</div><p class="small">R2（写入）、R3（目标环与周历）、R4（XP 事件来源）。</p></div>
+          </div>
+        </article>
+
+        <div class="callout" style="margin-top:16px">
+          <strong>本轮明确不做：</strong>等级与阶段徽章（D4）、每日任务（D5）、诊断测试（D6）、本地提醒（D7）、周报与个人最佳（D8）。XP 只显示在目标环与组末小结里，不做等级页；避免第一版就堆满新概念。
+        </div>
+      </section>
+      <section id="dark">
+        <div class="sec-head"><span class="sec-num">08</span><h2>反对的暗黑模式</h2></div>
+        <p class="sec-desc">这些机制在多邻国能成立，是因为它有账号、有订阅、有海量用户和成熟的增长团队。搬到单机、免费、成人备考的产品里，收益消失，伤害保留。</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:150px">暗黑模式</th><th>常见表现</th><th style="width:210px">为什么拒绝</th><th style="width:210px">我们的替代</th></tr></thead>
+            <tbody>
+              <tr><td class="t">连续记录焦虑</td><td>23:59 倒计时、“最后机会”、红色断签警告、弹窗提醒你别失去 37 天</td><td>把学习变成恐惧管理；出差、生病时尤其伤人；研究记录到“游戏化义务”与内疚感（F16）</td><td>本周 4/7 的平静陈述；断签无警告；补签免费；可关闭连续显示</td></tr>
+              <tr><td class="t">生命值 / 能量惩罚</td><td>答错扣一颗心，耗尽后不能练习，等恢复、看广告或用宝石补满</td><td>惩罚错误会训练逃避与猜测；锁住练习等于把学习当筹码；与“错题是素材”冲突</td><td>错题进本、本组末尾再练；不扣任何资源；不锁内容</td></tr>
+              <tr><td class="t">排行榜与联赛</td><td>每周按 XP 升降级，和陌生人比；好友排名、班级排名</td><td>没有真实对手池；把注意力从掌握推向刷分；尾部用户被碾压后放弃</td><td>个人最佳；和上周的自己比；周报只给自己看</td></tr>
+              <tr><td class="t">宝石与商店</td><td>用宝石买冻结、补签、连胜修复；限时折扣；订阅墙</td><td>把用户的懊悔与恐惧变现；制造货币经济与价格比较，学习动机被交易动机替换</td><td>无货币、无商店、无订阅；印章与徽章只收藏</td></tr>
+              <tr><td class="t">随机奖励</td><td>宝箱、转盘、随机双倍 XP、抽卡式反馈</td><td>变量奖励容易滑向赌博机制；让学习反馈不可预期，用户开始为奖励而非内容使用</td><td>固定 XP 规则；固定三个任务；奖励可预测、可解释</td></tr>
+              <tr><td class="t">愧疚式通知</td><td>“Duo 很伤心”“你要放弃了吗”“你已经让他失望了”</td><td>情绪操控与羞辱；成人用户反感；卸载与关闭通知的直接原因（F13）</td><td>默认关闭、每天最多一条、只陈述剩余量与最小动作；连续忽略自动建议关闭</td></tr>
+              <tr><td class="t">损失厌恶文案</td><td>“你将失去 37 天连续记录”“现在不学，之前的努力全白费”</td><td>把已获得的努力当作人质；短期有效、长期伤害信任</td><td>只描述今天还差多少；断签从 1 开始，最长记录保留</td></tr>
+              <tr><td class="t">目标漂移</td><td>用 XP、天数、徽章数量替代“是否真的会写”；只做容易涨分的动作</td><td>指标变成目标后，学习质量下降；研究称之为 goal drift（F16）</td><td>XP 不绑特权；周报并列掌握率与错题清零；重复练收益递减</td></tr>
+              <tr><td class="t">无限连播</td><td>一组结束自动下一组，或用“再练 5 分钟”留住用户</td><td>把“够了”变成“停不下来”；疲劳累积后反感；与 12 周节奏冲突</td><td>每组明确结束；下一组由用户主动点；每天达标后主动收尾</td></tr>
+              <tr><td class="t">数据绑架</td><td>不登录不能导出；取消订阅流程复杂；用数据留住用户</td><td>制造退出摩擦；用户对自己的学习记录没有控制权</td><td>一键导出、一键清空；不要求账号；退出无阻碍</td></tr>
+              <tr><td class="t">虚假紧迫</td><td>限时赛季、倒计时活动、错过不再有</td><td>与真实考试日期无关的紧迫感；制造 FOMO；消耗信任</td><td>只显示真实考试倒计时；没有赛季与限时活动</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout warn" style="margin-top:16px">
+          <strong>三条红线：</strong>任何新机制上线前，先回答三个问题。它是否让用户因为害怕而打开？它是否让用户为了数字做无意义动作？它是否在用户想离开时增加阻力？只要有一个答案是“是”，就不做。
+        </div>
+      </section>
+
+      <!-- RISKS -->
+      <section id="risks">
+        <div class="sec-head"><span class="sec-num">09</span><h2>风险与假设</h2></div>
+
+        <h3>主要风险</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:150px">风险</th><th>表现</th><th style="width:280px">应对</th></tr></thead>
+            <tbody>
+              <tr><td class="t">指标替代学习</td><td>用户开始追 XP 与天数，挑简单题、跳过整篇写作</td><td>XP 不绑特权；重复收益递减；周报并列掌握率与错题清零；整篇写作单独计数</td></tr>
+              <tr><td class="t">系统过度复杂</td><td>首页同时出现 XP、等级、streak、任务、徽章，用户看不懂</td><td>本轮只上目标环、三个节点、连续周历；等级、任务、徽章分批上线；每个新概念配一句解释</td></tr>
+              <tr><td class="t">迁移丢数</td><td>v4 用户升级后练习、错题、复习记录错位</td><td>先备份再迁移；P0-5 稳定主键；迁移前后五项数字比对；幂等事件表</td></tr>
+              <tr><td class="t">成人用户反感</td><td>觉得像哄小孩，尤其讨厌吉祥物与夸张庆祝</td><td>无吉祥物；朱批符号；文案克制；动效可关；设置提供隐藏连续记录</td></tr>
+              <tr><td class="t">本地连续记录丢失</td><td>换手机、清缓存后连续天数归零</td><td>备份包含连续记录；换机引导；明确写“记录只在本机”</td></tr>
+              <tr><td class="t">公开资料过时</td><td>多邻国功能随 A/B 测试变化，数值不具普适性</td><td>机制描述标注日期与来源；只借结构与行为逻辑，不照抄数值</td></tr>
+              <tr><td class="t">小样本误判</td><td>5 人测试恰好都偏好游戏化</td><td>测试只验证“能否看懂、能否完成”，不验证长期留存；上线后看本地数据体检</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>本方案成立的前提</h3>
+        <div class="card">
+          <ul class="plain">
+            <li>用户知道自己的考试日期，愿意在引导里填写；否则“距考试 n 天”与 12 周路径都失去锚点。</li>
+            <li>大多数学习发生在手机浏览器或已安装的 PWA 上，单次 10–45 分钟。</li>
+            <li>老用户的数据要继续保留，允许一次性 v4→v6 迁移，不要求向下兼容。</li>
+            <li>公开资料对多邻国机制的描述与当前版本大体一致；具体数值随版本、地区、订阅状态变化。</li>
+            <li>产品继续不引入账号、后端与付费；所有激励只发生在本机。</li>
+            <li>有 5 名目标用户可参与可用性测试，测试记录只用于判断“是否看懂”。</li>
+          </ul>
+        </div>
+      </section>
+      <!-- SOURCES -->
+      <section id="sources">
+        <div class="sec-head"><span class="sec-num">10</span><h2>资料与核验说明</h2></div>
+        <p class="sec-desc">检索日期 2026-12-27。官方资料优先，第三方与学术资料用于补充或交叉验证；同一机制在不同版本、地区、订阅状态下可能不同。</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th style="width:46px">编号</th><th>资料</th><th style="width:78px">类型</th><th style="width:230px">本文用途</th></tr></thead>
+            <tbody>
+              <tr><td class="num">S1</td><td><a href="https://www.duolingo.cn/help/5/what-is-a-streak">多邻国帮助中心：什么是连胜</a></td><td>官方</td><td>连胜激冻、连胜修复、宝石购买（F9）</td></tr>
+              <tr><td class="num">S2</td><td><a href="https://www.duolingo.com/help/super-duolingo">多邻国帮助中心：什么是 Super Duolingo</a></td><td>官方</td><td>无限心、额外冻结（F7、F10）</td></tr>
+              <tr><td class="num">S3</td><td><a href="https://www.duolingo.com/help/leaderboards-and-league">多邻国帮助中心：排行榜与联赛</a></td><td>官方</td><td>十个联赛的名称与升降级（F5）</td></tr>
+              <tr><td class="num">S4</td><td><a href="https://blog.duolingo.com/new-duolingo-home-screen-design/">Introducing the new Duolingo learning path</a></td><td>官方博客</td><td>路径、单元、练习嵌入、间隔重复（F1）</td></tr>
+              <tr><td class="num">S5</td><td><a href="https://blog.duolingo.com/duolingo-101-how-to-learn-a-language-on-duolingo/">Duolingo 101: How to use Duolingo</a></td><td>官方博客</td><td>Super 权益、入门流程（F10）</td></tr>
+              <tr><td class="num">S6</td><td><a href="https://blog.duolingo.com/achievement-badges/">How to Earn Achievement Badges on Duolingo</a></td><td>官方博客</td><td>里程碑徽章与个人最佳（F12）</td></tr>
+              <tr><td class="num">S7</td><td><a href="https://blog.duolingo.com/hi-its-duo-the-ai-behind-the-meme/">How the Duolingo Owl Decides What Notification to Send</a></td><td>官方博客</td><td>通知模板池、算法选择、A/B 测试（F13）</td></tr>
+              <tr><td class="num">S8</td><td><a href="https://oulurepo.oulu.fi/bitstream/handle/10024/54117/nbnfioulu-202502121605.pdf?sequence=1">Keeping the Streak Alive: Motivation and Language Learning in Duolingo</a></td><td>学术论文</td><td>连续记录、十个联赛、学习动机（F5）</td></tr>
+              <tr><td class="num">S9</td><td><a href="https://happilyevertravels.com/duolingo-leagues-explained/">Duolingo Leagues Explained</a></td><td>第三方</td><td>各联赛晋级名额（F6）</td></tr>
+              <tr><td class="num">S10</td><td><a href="https://happilyevertravels.com/duolingo-daily-quests/">Duolingo Daily Quests: What They Are</a></td><td>第三方</td><td>每日任务数量与类型（F11）</td></tr>
+              <tr><td class="num">S11</td><td><a href="https://www.deconstructoroffun.com/blog/2025/4/14/duolingo-how-the-15b-app-uses-gaming-principles-to-supercharge-dau-growth">Duolingo: How Game Design Drives DAU Growth</a></td><td>第三方分析</td><td>3–5 分钟会话与游戏化结构（F2）</td></tr>
+              <tr><td class="num">S12</td><td><a href="https://techcrunch.com/2021/05/03/duolingo-ec1-product/">The product-led growth behind edtech’s most downloaded app</a></td><td>媒体报道</td><td>通知与“愧疚式”提醒（F13）</td></tr>
+              <tr><td class="num">S13</td><td><a href="http://alleyinsider.com/duolingo-meanest-app-nagging-notifications-melting-icon-gen-z-marketing-2024-7">Duolingo Is the Meanest App in the App Store（转载页）</a></td><td>媒体报道</td><td>通知引发的“情绪勒索”批评（F13；原站可能限制访问）</td></tr>
+              <tr><td class="num">S14</td><td><a href="https://blog.duolingo.com/putting-in-work-the-habit-of-language-learning/">Putting in Work: The Habit of Language Learning</a></td><td>官方博客</td><td>连续记录被定义为习惯基石（F17）</td></tr>
+              <tr><td class="num">S15</td><td><a href="https://spectrum.ieee.org/duolingo">How Duolingo’s AI Learns What You Need to Learn</a></td><td>IEEE Spectrum</td><td>Birdbrain 预测与选题（F15）</td></tr>
+              <tr><td class="num">S16</td><td><a href="https://blog.duolingo.com/duolingo-101-how-to-learn-a-language-on-duolingo/">Duolingo 101（定位测试段落）</a></td><td>官方博客</td><td>定位测试可跳单元且不可撤销（F14；同 S5 页面）</td></tr>
+              <tr><td class="num">S17</td><td><a href="https://www.reviewed.com/lifestyle/features/duolingo-review">Duolingo review（Reviewed）</a></td><td>第三方评测</td><td>一课 10 XP、复习 5 XP 的示例（F4）</td></tr>
+              <tr><td class="num">S18</td><td><a href="http://news.qq.com/rain/a/20250918A02MP400">多邻国又放大招：心与能量的 A/B 测试</a></td><td>媒体报道</td><td>2025 年能量替代心、25 格（F8）</td></tr>              <tr><td class="num">S19</td><td><a href="https://tabikatu.com/before-travel/language/duolingo-quest/">Duolingo 每日目标档位说明</a></td><td>第三方</td><td>1 / 10 / 20 / 30 / 50 XP 档位（F3）</td></tr>
+              <tr><td class="num">S20</td><td><a href="https://www.alarabiya.net/technology/applications/2025/05/12/-%D8%AF%D9%88%D9%88%D9%84%D9%8A%D9%86%D8%BA%D9%88-%D9%8A%D9%88%D8%AF%D9%91%D8%B9-%D9%86%D8%B8%D8%A7%D9%85-%D8%A7%D9%84%D9%82%D9%84%D9%88%D8%A8-%D9%88%D9%8A%D9%82%D8%AF%D9%91%D9%85-%D8%A2%D9%84%D9%8A%D8%A9-%D8%AC%D8%AF%D9%8A%D8%AF%D8%A9-%D8%AA%D8%AF%D8%B9%D9%85-%D8%A7%D9%84%D8%AA%D8%B9%D9%84%D9%85-%D8%A7%D9%84%D9%85%D8%B3%D8%AA%D9%85%D8%B1">多邻国以能量系统替代心的报道</a></td><td>媒体报道</td><td>能量机制的另一处交叉验证（F8）</td></tr>
+              <tr><td class="num">S21</td><td><a href="https://dl.acm.org/doi/10.1145/3773077.3806127">The Evil Bird and the Right to Disconnect</a></td><td>学术论文</td><td>目标漂移、游戏化义务、退出摩擦（F16）</td></tr>
+              <tr><td class="num">S22</td><td><a href="https://arxiv.org/html/2203.16175v1">When Gamification Spoils Your Learning</a></td><td>学术论文</td><td>游戏化误用的类型与后果（F16）</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout" style="margin-top:16px">
+          <strong>事实与推断的边界：</strong>“事实”只覆盖资料明确描述的功能存在与运作方式；“推断”是对申论场景的判断，包括效率、副作用与优先级。
+          公开资料无法证明这些机制在成人备考产品中的效果大小，本文也没有多邻国内部留存数据，因此所有“有效”的判断都按设计逻辑与公开研究推导，不用具体百分比背书。
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</body>
+</html>
