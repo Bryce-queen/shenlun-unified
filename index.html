@@ -3,9 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#1a1a2e">
-<title>申论统一修炼台</title>
+<meta name="description" content="申论统一修炼台：133张间隔重复卡片、170道技能微练习、30段材料训练、错题本与数据看板，纯本地离线可用的申论备考工具。">
+<title>申论统一修炼台 · 申论备考训练系统</title>
 <link rel="stylesheet" href="./styles.css">
 <link rel="manifest" href="./manifest.json">
 </head>
@@ -72,6 +73,8 @@
         <button class="rate-btn r2" onclick="rateCard(2)">🤔 模糊</button>
         <button class="rate-btn r3" onclick="rateCard(3)">💪 记住了</button>
       </div>
+      <div id="review-summary-panel" class="hidden"></div>
+      <div class="text-sm text-muted text-center mt-12" id="review-keyboard-hint">空格翻转 · 1/2/3 评分</div>
     </div>
   </div>
 
@@ -122,6 +125,7 @@
       <div class="card card-accent card-sm" id="skill-tip-card">
         <div class="text-sm" style="color:var(--accent)" id="skill-tip"></div>
       </div>
+      <div id="skill-actions" class="mt-12"></div>
     </div>
     <div id="practice-exercise" class="hidden exercise-view">
       <div class="flex-between mb-8">
@@ -131,11 +135,13 @@
       <div class="timer-bar" id="ex-timer-bar"><div class="fill" id="ex-timer-fill"></div></div>
       <div id="ex-timer-text" class="text-sm text-muted text-center mb-8"></div>
       <div class="ex-question" id="ex-question"></div>
+      <div class="ex-tip" id="ex-tip"></div>
       <textarea id="ex-answer" placeholder="在这里写下你的答案..."></textarea>
       <div class="draft-status" id="draft-status"></div>
       <div class="ex-actions">
         <button class="btn btn-primary btn-sm" onclick="showRefAnswer()">查看参考答案</button>
-        <button class="btn btn-outline btn-sm" onclick="skipExercise()">跳过</button>
+        <button class="btn btn-outline btn-sm" onclick="skipExercise()">跳过这题</button>
+        <button class="btn btn-outline btn-sm" onclick="openExercise(prevExerciseIndex())">上一题</button>
       </div>
       <div class="ex-ref" id="ex-ref"></div>
       <div class="self-rate hidden" id="self-rate">
@@ -192,7 +198,7 @@
     </div>
     <div id="mock-exam" class="hidden exercise-view">
       <div class="flex-between mb-8">
-        <button class="btn btn-outline btn-sm" onclick="finishMockExam(true)">结束模考</button>
+        <button class="btn btn-outline btn-sm" onclick="exitMockExam()">结束模考</button>
         <span id="mock-phase" class="tag tag-blue">小题阶段</span>
       </div>
       <div class="mock-timer" id="mock-timer">2:30:00</div>
@@ -208,7 +214,8 @@
       <div class="ex-actions">
         <button class="btn btn-primary btn-sm" onclick="markMockPhase('small')">标记小题完成</button>
         <button class="btn btn-accent btn-sm" onclick="markMockPhase('essay')">进入作文阶段</button>
-        <button class="btn btn-danger btn-sm" onclick="finishMockExam(false)">交卷复盘</button>
+        <button class="btn btn-danger btn-sm" onclick="finishMockExam()">交卷复盘</button>
+        <button class="btn btn-outline btn-sm" onclick="exitMockExam()">结束模考</button>
       </div>
       <div class="ex-ref show" id="mock-guidance">建议：前60分钟完成概括、分析、对策、应用文；剩余90分钟完成大作文。不要在单道小题上纠结超过25分钟。</div>
     </div>
@@ -255,7 +262,7 @@
     </div>
     <div class="section-title"><span class="icon">⚙️</span>设置</div>
     <div class="card" id="settings-card"></div>
-    <input type="file" id="backup-file" accept="application/json,.json" class="hidden" onchange="importBackup(this.files && this.files[0])">
+    <input type="file" id="backup-file" accept="application/json,.json" class="hidden" onchange="importBackup(this)">
   </div>
 </div>
 
@@ -272,6 +279,7 @@
   </button>
   <button class="tab" data-view="errors" onclick="switchView('errors')">
     <span class="tab-icon">❌</span>错题
+    <span class="badge hidden" id="error-badge">0</span>
   </button>
   <button class="tab" data-view="stats" onclick="switchView('stats')">
     <span class="tab-icon">📊</span>数据
@@ -312,6 +320,37 @@
         <button class="btn btn-outline btn-sm" onclick="skipReviewNote()">跳过</button>
         <button class="btn btn-primary btn-sm" onclick="saveReviewNote()">保存复盘</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Toast ============ -->
+<div class="toast-wrap" id="toast-wrap" aria-live="polite" aria-atomic="true"></div>
+
+<!-- ============ Generic Info Modal ============ -->
+<div class="modal-overlay" id="info-modal">
+  <div class="modal" id="info-modal-body"></div>
+</div>
+
+<!-- ============ Onboarding / Guide Modal ============ -->
+<div class="modal-overlay" id="onboarding-modal">
+  <div class="modal onboarding">
+    <h2>👋 欢迎来到申论修炼台</h2>
+    <p class="onboarding-lead">这不是题库，而是一套「每天练一点」的申论训练系统，用来把 50 分水平稳定推到 70 分。</p>
+    <ul class="onboarding-list">
+      <li><strong>📖 复习</strong>　133 张卡片，间隔重复，10 分钟刷一组</li>
+      <li><strong>✏️ 练习</strong>　17 个技能 · 170 道微练习 + 30 段材料训练</li>
+      <li><strong>❌ 错题</strong>　自动收集，每天优先重练最薄弱的题</li>
+      <li><strong>📊 数据</strong>　雷达图看短板，速查手册随时翻</li>
+    </ul>
+    <div class="onboarding-field">
+      <label for="onboarding-start-date">你的备考起始日期</label>
+      <input type="date" id="onboarding-start-date" class="date-input">
+      <div class="setting-desc">首页会按这个日期计算你处在 12 周计划的第几周</div>
+    </div>
+    <div class="onboarding-actions">
+      <button class="btn btn-primary btn-block" onclick="finishOnboarding()">开始今天的学习</button>
+      <button class="btn btn-outline btn-block" onclick="skipOnboarding()">先随便看看</button>
     </div>
   </div>
 </div>

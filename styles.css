@@ -405,10 +405,10 @@ button, input, textarea, select { font-size:16px; }
 
 /* ============ Stats View ============ */
 .radar-chart {
-  width:260px; height:260px; margin:0 auto 20px;
+  width:260px; margin:0 auto 20px;
   position:relative;
 }
-.radar-chart svg { width:100%; height:100%; }
+.radar-chart svg { width:100%; height:auto; display:block; }
 
 .stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
 .stats-card {
@@ -549,3 +549,145 @@ button, input, textarea, select { font-size:16px; }
 .review-modal .rm-q { font-size:13px; margin-bottom:6px; }
 .review-modal .rm-ref { font-size:12px; color:var(--text2); display:none; }
 .review-modal .rm-ref.show { display:block; }
+.review-modal .rm-actions { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+
+/* ============ 今日目标 ============ */
+.goal-card { border-left:3px solid var(--primary); }
+.goal-card.goal-done { border-left-color:var(--success); }
+.goal-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+.goal-title { font-size:14px; font-weight:700; }
+.goal-row { display:flex; align-items:center; gap:8px; margin-top:8px; }
+.goal-label { font-size:12px; color:var(--text2); width:28px; }
+.goal-row .progress-bar { flex:1; }
+.goal-num { font-size:11px; color:var(--text2); width:34px; text-align:right; }
+.progress-bar .fill.fill-accent { background:linear-gradient(90deg, var(--accent), var(--success)); }
+
+/* ============ 卡组进度 ============ */
+.deck-progress {
+  height:4px; margin-top:8px; border-radius:2px; overflow:hidden;
+  background:rgba(255,255,255,.06);
+}
+.deck-progress .fill { height:100%; background:var(--success); border-radius:2px; transition:width .4s ease; }
+
+/* ============ 复习小结 ============ */
+.session-summary { text-align:center; padding:28px 18px; }
+.session-summary .summary-emoji { font-size:40px; }
+.session-summary .summary-title { font-size:18px; font-weight:700; margin-top:8px; }
+.session-summary .summary-sub { font-size:12px; color:var(--text2); margin-top:4px; }
+.session-summary .summary-row { display:flex; justify-content:center; gap:8px; margin:16px 0; flex-wrap:wrap; }
+.session-summary .summary-actions { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+#review-keyboard-hint { opacity:.7; }
+
+/* ============ 参考答案 ============ */
+.ref-label { font-size:11px; color:var(--accent); font-weight:700; margin:8px 0 4px; }
+.ref-label:first-child { margin-top:0; }
+.ref-text { font-size:13px; line-height:1.7; color:var(--text); white-space:pre-line; }
+.exercise-view .ex-ref .ref-copy { margin-top:10px; }
+.vocab-miss { color:var(--accent); font-weight:600; margin-bottom:6px; }
+
+/* ============ 错题细节 ============ */
+.error-item .ei-answer {
+  font-size:12px; color:var(--text2); line-height:1.5;
+  padding:8px; margin-bottom:8px; border-radius:6px;
+  background:rgba(239,83,80,.08); border-left:2px solid var(--danger);
+  white-space:pre-line;
+}
+.weekend-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.home-plan-title { font-size:15px; font-weight:700; }
+.stat-box .stat-num.red { color:var(--danger); }
+
+/* ============ 数据看板 ============ */
+.radar-chart .radar-grid { fill:none; stroke:rgba(255,255,255,.12); stroke-width:1; }
+.radar-chart .radar-axis { stroke:rgba(255,255,255,.10); stroke-width:1; }
+.radar-chart .radar-data { fill:rgba(79,195,247,.28); stroke:var(--primary); stroke-width:2; stroke-linejoin:round; }
+.radar-chart .radar-dot { fill:var(--accent); }
+.radar-chart text { fill:var(--text2); font-size:9px; }
+.radar-legend {
+  display:flex; flex-wrap:wrap; gap:6px 10px; justify-content:center;
+  font-size:11px; color:var(--text2); margin-top:10px;
+}
+body.theme-light .radar-chart .radar-grid { stroke:rgba(15,23,42,.12); }
+body.theme-light .radar-chart .radar-axis { stroke:rgba(15,23,42,.08); }
+.mock-list { display:flex; flex-direction:column; gap:8px; }
+.mock-item { background:var(--card); border-radius:8px; padding:12px; border-left:3px solid var(--primary); }
+.mock-item-head { display:flex; justify-content:space-between; align-items:center; }
+.mock-note { font-size:12px; color:var(--text2); margin-top:6px; white-space:pre-line; }
+
+/* ============ 设置 ============ */
+.setting-row {
+  display:flex; justify-content:space-between; align-items:center; gap:12px;
+  padding:12px 0; border-bottom:1px solid rgba(255,255,255,.05);
+}
+.setting-row:last-of-type { border-bottom:none; }
+.setting-row-col { flex-direction:column; align-items:stretch; }
+.setting-main { flex:1; }
+.setting-label { font-size:14px; font-weight:600; }
+.setting-desc { font-size:11px; color:var(--text2); margin-top:2px; }
+.setting-btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+.setting-foot {
+  font-size:11px; color:var(--text3); text-align:center;
+  margin-top:14px; padding-top:12px; border-top:1px dashed rgba(255,255,255,.08);
+}
+.date-input {
+  background:var(--card2); color:var(--text); border:1px solid rgba(255,255,255,.08);
+  border-radius:8px; padding:8px 10px; font-size:13px;
+}
+.date-input:focus { outline:none; border-color:var(--primary); }
+
+/* ============ 轻提示 ============ */
+.toast-wrap {
+  position:fixed; left:50%; bottom:calc(var(--tab-h) + var(--safe-b) + 16px);
+  transform:translateX(-50%);
+  display:flex; flex-direction:column; gap:8px; align-items:center;
+  z-index:400; width:calc(100% - 32px); max-width:420px; pointer-events:none;
+}
+.toast {
+  background:var(--bg2); color:var(--text);
+  border:1px solid rgba(255,255,255,.10);
+  border-radius:10px; padding:10px 16px;
+  font-size:13px; line-height:1.5; text-align:center;
+  box-shadow:0 10px 30px rgba(0,0,0,.30);
+  opacity:0; transform:translateY(8px); transition:all .22s ease;
+  max-width:100%;
+}
+.toast.show { opacity:1; transform:translateY(0); }
+.toast-success { border-color:rgba(102,187,106,.5); }
+.toast-error { border-color:rgba(239,83,80,.5); }
+.toast-info { border-color:rgba(79,195,247,.35); }
+
+/* ============ 通用弹窗 ============ */
+.modal .info-body { font-size:13px; color:var(--text); }
+.modal .info-text { margin-bottom:8px; line-height:1.6; color:var(--text2); }
+.modal .info-text.danger-text { color:var(--danger); margin-top:12px; }
+.modal .info-grid {
+  display:grid; grid-template-columns:1fr auto; gap:6px 12px;
+  background:rgba(255,255,255,.03); border-radius:8px; padding:12px; margin:10px 0;
+  font-size:12px;
+}
+.modal .info-grid span { color:var(--text2); }
+.modal .info-grid strong { text-align:right; color:var(--text); }
+.modal .health-issues { margin-top:10px; }
+.modal .health-issue { font-size:12px; color:var(--accent); margin-top:4px; }
+.modal .health-ok { font-size:12px; color:var(--success); margin-top:10px; }
+.modal-actions {
+  display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap;
+}
+
+/* ============ 引导页 ============ */
+.onboarding h2 { margin-bottom:10px; }
+.onboarding .onboarding-lead { font-size:13px; color:var(--text2); line-height:1.7; margin-bottom:12px; }
+.onboarding .onboarding-list { list-style:none; display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
+.onboarding .onboarding-list li {
+  font-size:12px; color:var(--text2); line-height:1.6;
+  background:rgba(255,255,255,.03); border-radius:8px; padding:8px 10px;
+}
+.onboarding .onboarding-list strong { color:var(--text); }
+.onboarding .onboarding-field { margin-bottom:16px; }
+.onboarding .onboarding-field label { display:block; font-size:13px; margin-bottom:6px; }
+.onboarding .onboarding-field .date-input { width:100%; margin-bottom:6px; }
+.onboarding .onboarding-actions { display:flex; flex-direction:column; gap:8px; }
+
+/* ============ 可访问性 ============ */
+button:focus-visible, .toggle:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline:2px solid var(--primary); outline-offset:2px;
+}
