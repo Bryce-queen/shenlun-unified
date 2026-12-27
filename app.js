@@ -27,6 +27,13 @@ const ACTIVITY_KEEP_DAYS = 2;         // 行为台账只保留今天与昨天
 const ACTIVITY_MAX_ITEMS = 500;
 const STREAK_LINE = 30;               // 打卡线固定 30 XP，与档位无关
 const XP_TIERS = { light: 30, standard: 60, sprint: 100 };
+const GOAL_TIERS = [
+  {tier:'light', label:'轻量', xp:30, desc:'10–15 分钟'},
+  {tier:'standard', label:'标准', xp:60, desc:'25–30 分钟'},
+  {tier:'sprint', label:'冲刺', xp:100, desc:'45–60 分钟'}
+];
+const REPAIR_MIN_XP = 10;             // 补签当天先完成一个微单元的门槛
+const WEEK_CELL_LABELS = ['一','二','三','四','五','六','日'];
 const XP_ACTIONS = {
   card: { first: 2, repeat: 1, max: 3 },       // 复习 1 张卡
   exercise: { first: 10, repeat: 3, max: 2 },  // 微练习 1 题
@@ -34,7 +41,7 @@ const XP_ACTIONS = {
   material: { first: 6, repeat: 0, max: 1 },   // 材料阅读 1 段
   vocab: { first: 4, repeat: 0, max: 1 },      // 规范词 1 条
   mock: { first: 60, repeat: 0, max: 1 },      // 模考交卷
-  note: { first: 2, repeat: 0, max: 3 }        // 保存 1 次复盘
+  note: { first: 2, repeat: 2, max: 3 }        // 保存 1 次复盘：首次 2，同日再存 2，最多 3 次
 };
 const OUTPUT_XP_ACTIONS = ['exercise', 'error', 'essay', 'mock'];
 const WORD_LIMIT_BY_TYPE = { summarize: 200, analysis: 300, countermeasure: 400, practical: 500, essay: 1000 };
@@ -859,10 +866,26 @@ function completedExerciseCount(){
 /* ============================================================
    学习节奏
    ============================================================ */
-function getCurrentWeek(){
+function getExamContext(){
+  const today = startOfDay(new Date());
   const start = startOfDay(parseDateKey(state.startDate));
-  const diffDays = Math.floor((startOfDay(new Date()) - start) / 86400000);
-  return clamp(Math.floor(Math.max(0, diffDays) / 7) + 1, 1, 12);
+  const diffDays = Math.floor((today - start) / 86400000);
+  const weekRaw = Math.floor(Math.max(0, diffDays) / 7) + 1;
+  const week = clamp(weekRaw, 1, 12);
+  const plan = WEEK_PLAN[week-1] || WEEK_PLAN[0];
+  const daysLeft = state.examDate
+    ? Math.round((startOfDay(parseDateKey(state.examDate)) - today) / 86400000)
+    : null;
+  return {
+    week,
+    weekRaw,
+    expired: weekRaw > 12,
+    daysLeft,
+    theme: plan ? plan.title : '',
+    phase: plan ? plan.phase : '',
+    startDateMissing: !state.onboarded,
+    examDateMissing: !state.examDate
+  };
 }
 function recordStudyDay(){
   const today = todayKey();
@@ -872,8 +895,12 @@ function recordStudyDay(){
     saveState();
   }
 }
+function isStreakDay(date){
+  if(state.gamification.streak.repair.forDate === date) return true;
+  return isQualified(date);
+}
 function getStreak(){
-  return computeStreak(date=>isQualified(date));
+  return computeStreak(date=>isStreakDay(date));
 }
 function computeStreak(predicate){
   const today = todayKey();
@@ -1003,29 +1030,224 @@ function getTodayXp(){
 function getGoalXp(){
   return XP_TIERS[state.gamification.goal.tier] || XP_TIERS.standard;
 }
+/* R5：三档目标只改 targetXp，不动已获得的 XP 与 total */
+function setGoalTier(tier){
+  if(!XP_TIERS[tier]){
+    toast('未知的目标档位', 'error');
+    return;
+  }
+  state.gamification.goal.tier = tier;
+  state.gamification.goal.targetXp = XP_TIERS[tier];
+  state.gamification.goal.updatedAt = Date.now();
+  const saved = saveState();
+  renderSettings();
+  renderHome();
+  const label = GOAL_TIERS.find(item=>item.tier === tier)?.label || tier;
+  toast(saved ? `每日目标已切换为${label}档（${XP_TIERS[tier]} XP）` : '目标已切换，但写入本机失败，请导出备份', saved ? 'success' : 'error');
+}
+function getYesterdayKey(){
+  return dateKey(new Date(Date.now() - 86400000));
+}
+function getRepairState(){
+  const repair = state.gamification.streak.repair;
+  const weekKey = isoWeekKey(todayKey());
+  if(repair.weekKey !== weekKey){
+    repair.weekKey = weekKey;
+    repair.used = false;
+    repair.forDate = null;
+  }
+  return repair;
+}
+/* 补签：每周一张，只能补昨天；补签当天要先完成 ≥10 XP 的微单元；补签本身不发 XP */
+function canRepair(){
+  const repair = getRepairState();
+  const yesterday = getYesterdayKey();
+  if(repair.used) return {ok:false, reason:'本周的补签券已经用完了'};
+  if(repair.forDate === yesterday) return {ok:false, reason:'昨天已经补签过了'};
+  if(isQualified(yesterday)) return {ok:false, reason:'昨天已经达标，不需要补签'};
+  if(getTodayXp() < REPAIR_MIN_XP){
+    return {ok:false, reason:`今天先完成 ${REPAIR_MIN_XP} XP 的微单元，再来补签`};
+  }
+  return {ok:true, reason:''};
+}
+function applyRepair(){
+  const check = canRepair();
+  if(!check.ok){
+    toast(check.reason, 'info');
+    return;
+  }
+  const repair = getRepairState();
+  const yesterday = getYesterdayKey();
+  repair.used = true;
+  repair.forDate = yesterday;
+  if(!state.studyDates.includes(yesterday)){
+    state.studyDates.push(yesterday);
+    state.studyDates.sort();
+  }
+  updateStreakFromXp();
+  const saved = saveState();
+  toast(saved ? '已补签昨天，周历标记为「补」' : '补签未能保存，请检查浏览器存储', saved ? 'success' : 'error');
+  renderHome();
+  renderSettings();
+}
 /* 字数目标按题型给默认值，R4 接入 UI 时直接使用 */
 function getWordLimit(typeId){
   return WORD_LIMIT_BY_TYPE[typeId] || 0;
-}
-function getTodayStudyMinutes(){
-  return Math.round(safeNumber(state.dailyTime[todayKey()]) / 60000);
 }
 function addStudyTime(ms){
   const key = todayKey();
   state.dailyTime[key] = safeNumber(state.dailyTime[key]) + Math.max(0, safeNumber(ms));
   saveState();
 }
-function getTodayExerciseCount(){
-  const today = todayKey();
-  return Object.values(state.exerciseResults)
-    .filter(result=>result.timestamp && dateKey(new Date(result.timestamp)) === today && result.rate >= 2)
+
+/* ---------- R3 行为事实查询：完成态一律查台账/记录，不做字符串匹配 ---------- */
+function getTodayDeckReviewed(deckKey){
+  const deck = CARD_DB[deckKey];
+  if(!deck) return 0;
+  const ids = new Set(deck.cards.map(card=>card.id));
+  const fromSr = Object.values(SR.load())
+    .filter(record=>record.lastReview && dateKey(new Date(record.lastReview)) === todayKey() && ids.has(record.id))
     .length;
+  const fromLedger = new Set(getTodayActivity('review').map(item=>item.id).filter(id=>ids.has(id))).size;
+  return Math.max(fromSr, fromLedger);
 }
-function getTodayReviewedCount(){
+function getTodaySkillDone(sid){
+  const skill = findSkill(sid);
+  if(!skill) return 0;
   const today = todayKey();
-  return Object.values(SR.load())
-    .filter(record=>record.lastReview && dateKey(new Date(record.lastReview)) === today)
-    .length;
+  let done = 0;
+  skill.exercises.forEach((_, idx)=>{
+    const result = state.exerciseResults[`${sid}-${idx}`];
+    if(result && result.rate >= 2 && result.timestamp && dateKey(new Date(result.timestamp)) === today) done++;
+  });
+  return done;
+}
+function getTodayErrorRedone(){
+  return new Set(getTodayActivity('error').map(item=>item.id).filter(Boolean)).size;
+}
+function hasOutputToday(date){
+  return state.gamification.xp.outDays.includes(date || todayKey());
+}
+function getWeekDates(){
+  const now = startOfDay(new Date());
+  const weekday = (now.getDay() + 6) % 7;
+  const monday = new Date(now.getTime() - weekday * 86400000);
+  return WEEK_CELL_LABELS.map((label, i)=>({
+    label,
+    date: dateKey(new Date(monday.getTime() + i * 86400000))
+  }));
+}
+function getDayState(key){
+  if(!isDateKey(key)) return 'none';
+  if(key > todayKey()) return 'future';
+  if(state.gamification.streak.repair.forDate === key) return 'repair';
+  if(isQualified(key)) return 'done';
+  const touched = state.studyDates.includes(key)
+    || safeNumber(state.gamification.xp.daily[key]) > 0
+    || state.activity.some(item=>item.date === key);
+  return touched ? 'partial' : 'none';
+}
+function getWeekQualifiedCount(){
+  return getWeekDates().filter(cell=>{
+    const dayState = getDayState(cell.date);
+    return dayState === 'done' || dayState === 'repair';
+  }).length;
+}
+/* 今日三个节点固定为：复习 / 练习 / 错题；第 13 周起切换为错题 / 模考 / 最弱题型 */
+function getTodayNodes(){
+  const ctx = getExamContext();
+  const plan = WEEK_PLAN[ctx.week-1] || WEEK_PLAN[0] || {skills:[], decks:[]};
+  const dueTotal = SR.getDueIds().length;
+  const freshTotal = SR.getFreshIds().length;
+  const reviewTarget = dueTotal > 0
+    ? Math.min(DAILY_GOAL_CARDS, dueTotal)
+    : Math.min(DAILY_GOAL_CARDS, freshTotal);
+  const reviewed = countTodayActivity('review');
+  const reviewScope = dueTotal > 0
+    ? `当日到期 ${dueTotal} 张`
+    : `当日无到期 · ${freshTotal} 张未学`;
+  const pendingErrors = state.errors.filter(error=>!error.cleared).length;
+  const errorDone = getTodayErrorRedone();
+  const errorNode = {
+    kind: 'error',
+    index: 3,
+    title: '错题重练',
+    desc: pendingErrors ? `${Math.min(errorDone, 1)} / 1 道 · 待重练 ${pendingErrors} 道` : '暂无待重练错题',
+    action: 'open-error-plan',
+    id: '',
+    done: pendingErrors === 0 ? true : errorDone >= 1
+  };
+
+  if(ctx.expired){
+    const weakest = getWeakestSkill();
+    const weakestSkill = weakest ? findSkill(weakest.id) : null;
+    const weakestTarget = weakestSkill ? Math.min(DAILY_GOAL_EXERCISES, weakestSkill.exercises.length) : 0;
+    return [
+      errorNode,
+      {
+        kind: 'mock',
+        index: 2,
+        title: '模考一次',
+        desc: state.mockExams.length ? `已完成 ${state.mockExams.length} 次` : '2.5 小时实战节奏',
+        action: 'start-mock-exam',
+        id: '',
+        done: getTodayActivity('mock').length > 0
+      },
+      {
+        kind: 'skill',
+        index: 1,
+        title: weakestSkill ? `补短板 · ${weakestSkill.name}` : '自由练习',
+        desc: weakestSkill ? `掌握率最低的题型 · 今日 ${Math.min(getTodaySkillDone(weakestSkill.id), weakestTarget)} / ${weakestTarget} 题` : '去练习页自选技能',
+        action: weakestSkill ? 'open-skill' : 'start-free-practice',
+        id: weakestSkill ? weakestSkill.id : '',
+        done: weakestSkill ? getTodaySkillDone(weakestSkill.id) >= weakestTarget : false
+      }
+    ].sort((a,b)=>a.index - b.index);
+  }
+
+  const deckKey = (plan.decks || []).find(key=>CARD_DB[key]) || Object.keys(CARD_DB)[0] || '';
+  const deck = CARD_DB[deckKey];
+  const reviewNode = {
+    kind: 'review',
+    index: 1,
+    title: deck ? `复习 · ${deck.name}` : '复习卡片',
+    desc: reviewTarget > 0
+      ? `今日复习 ${Math.min(reviewed, reviewTarget)} / ${reviewTarget} 张 · ${reviewScope} · 本卡组 ${getTodayDeckReviewed(deckKey)} 张`
+      : (freshTotal > 0 ? `当日无到期 · ${freshTotal} 张未学` : '卡片已全部复习完'),
+    action: 'start-daily-review',
+    id: deckKey,
+    done: reviewTarget > 0 && reviewed >= reviewTarget
+  };
+
+  const skillId = (plan.skills || []).find(sid=>{
+    const skill = findSkill(sid);
+    return skill && countSkillDone(sid) < skill.exercises.length;
+  }) || (plan.skills || [])[0];
+  const skill = skillId ? findSkill(skillId) : null;
+  const skillTarget = skill ? Math.min(DAILY_GOAL_EXERCISES, skill.exercises.length) : 0;
+  const skillDone = skill ? getTodaySkillDone(skill.id) : 0;
+  const practiceNode = {
+    kind: 'skill',
+    index: 2,
+    title: skill ? `练习 · ${skill.name}` : '技能练习',
+    desc: skill
+      ? `今日掌握 ${Math.min(skillDone, skillTarget)} / ${skillTarget} 题 · 本周进度 ${countSkillDone(skill.id)}/${skill.exercises.length}`
+      : '去练习页自选技能',
+    action: skill ? 'open-skill' : 'start-free-practice',
+    id: skill ? skill.id : '',
+    done: skillTarget > 0 && skillDone >= skillTarget
+  };
+
+  return [reviewNode, practiceNode, errorNode];
+}
+function getWeakestSkill(){
+  let weakest = null;
+  SKILL_DATA.forEach(type=>type.skills.forEach(skill=>{
+    const total = skill.exercises.length;
+    const pct = total ? countSkillDone(skill.id) / total : 1;
+    if(!weakest || pct < weakest.pct) weakest = {id:skill.id, name:skill.name, pct};
+  }));
+  return weakest;
 }
 
 /* ============================================================
@@ -1119,146 +1341,185 @@ function getErrorTypeSummary(errors){
   return Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([type,count])=>`${type}×${count}`).join('、') || '暂无';
 }
 
-function renderHomeErrorPlan(){
-  const errors = getDailyErrorPlan();
-  if(!errors.length) return '';
-  return `
-    <div class="card card-accent home-error-plan" id="home-error-plan-card">
-      <div class="flex-between gap-8">
-        <div>
-          <div class="home-plan-title">🎯 今日错题重练</div>
-          <div class="text-sm text-muted">建议优先重练 ${errors.length} 题：${escapeHtml(getErrorTypeSummary(errors))}</div>
-        </div>
-        <button class="btn btn-accent btn-sm" onclick="openDailyErrorPlan()">开始</button>
-      </div>
-    </div>
-  `;
-}
 function openDailyErrorPlan(){
   dailyErrorOnly = true;
   currentErrorFilter = '全部';
   switchView('errors');
 }
 
-function renderGoalCard(){
-  const doneEx = Math.min(getTodayExerciseCount(), DAILY_GOAL_EXERCISES);
-  const doneCard = Math.min(getTodayReviewedCount(), DAILY_GOAL_CARDS);
-  const exPct = safePercent(doneEx / DAILY_GOAL_EXERCISES * 100);
-  const cardPct = safePercent(doneCard / DAILY_GOAL_CARDS * 100);
-  const finished = doneEx >= DAILY_GOAL_EXERCISES && doneCard >= DAILY_GOAL_CARDS;
-  return `
-    <div class="card goal-card ${finished ? 'goal-done' : ''}" id="home-goal-card">
-      <div class="goal-head">
-        <span class="goal-title">${finished ? '✅ 今日目标已完成' : '🎯 今日目标'}</span>
-        <span class="text-sm text-muted">${doneEx + doneCard}/${DAILY_GOAL_EXERCISES + DAILY_GOAL_CARDS}</span>
+function renderExamStrip(ctx){
+  const el = $('home-exam-strip');
+  if(!el) return;
+  const dateText = new Date().toLocaleDateString('zh-CN', {weekday:'long'});
+  if(ctx.examDateMissing){
+    const startNote = ctx.startDateMissing ? ' · 起始日也未确认（默认从今天开始）' : '';
+    el.innerHTML = `
+      <div class="exam-strip exam-strip-guide">
+        <span>📅 ${escapeHtml(dateText)} · 还没填写考试日期${escapeHtml(startNote)}</span>
+        <button class="btn btn-outline btn-sm" data-action="open-exam-date">去设置</button>
       </div>
-      <div class="goal-row">
-        <span class="goal-label">练习</span>
-        <div class="progress-bar"><div class="fill" style="width:${exPct}%"></div></div>
-        <span class="goal-num">${doneEx}/${DAILY_GOAL_EXERCISES}</span>
+    `;
+    return;
+  }
+  const days = safeNumber(ctx.daysLeft);
+  el.innerHTML = `
+    <div class="exam-strip">
+      <span class="exam-days">${escapeHtml(dateText)} · 距考试 <strong>${days >= 0 ? days : 0}</strong> 天</span>
+      <span class="exam-week">${ctx.expired ? '12 周已完成 · 自由冲刺' : `第 ${ctx.week} 周 · ${escapeHtml(ctx.theme)}`}</span>
+    </div>
+  `;
+}
+
+function renderWeekCard(ctx, plan){
+  const el = $('home-week-card');
+  if(!el) return;
+  if(ctx.expired){
+    el.innerHTML = `
+      <div class="week-card">
+        <div class="week-label">12 周计划已完成</div>
+        <div class="week-title">进入自由冲刺</div>
+        <div class="week-phase">不再按周排课，按错题、模考与最弱题型自由安排</div>
       </div>
-      <div class="goal-row">
-        <span class="goal-label">复习</span>
-        <div class="progress-bar"><div class="fill fill-accent" style="width:${cardPct}%"></div></div>
-        <span class="goal-num">${doneCard}/${DAILY_GOAL_CARDS}</span>
+    `;
+    return;
+  }
+  el.innerHTML = `
+    <div class="week-card">
+      <div class="week-label">第 ${ctx.week} 周 / 共 12 周</div>
+      <div class="week-title">${escapeHtml(plan.title)}</div>
+      <div class="week-phase">${plan.phase === '基础期' ? '🟢 基础期' : plan.phase === '强化期' ? '🟡 强化期' : '🔴 冲刺期'}</div>
+      <div class="progress-bar"><div class="fill" style="width:${(ctx.week/12*100).toFixed(1)}%"></div></div>
+    </div>
+  `;
+}
+
+/* 目标环：XP 进度只表达“今天还差多少”；没有输出型动作时环不会闭合 */
+function renderGoalRing(){
+  const el = $('home-goal-ring');
+  if(!el) return;
+  const xp = getTodayXp();
+  const goal = getGoalXp();
+  const output = hasOutputToday();
+  const closed = xp >= goal && output;
+  const ratio = goal > 0 ? Math.min(1, xp / goal) : 0;
+  const visual = closed ? 1 : Math.min(0.92, ratio);
+  const radius = 34;
+  const circumference = 2 * Math.PI * radius;
+  const dash = (circumference * visual).toFixed(1);
+  const gap = (circumference - Number(dash)).toFixed(1);
+  let hint;
+  if(closed) hint = `今天达标 · ${xp} / ${goal} XP`;
+  else if(xp >= goal && !output) hint = '再完成 1 次练习 / 错题 / 模考即算达标';
+  else hint = `还差 ${goal - xp} XP · 约 ${Math.max(1, Math.ceil((goal - xp) / 10))} 道练习`;
+  const tierLabel = GOAL_TIERS.find(item=>item.tier === state.gamification.goal.tier)?.label || '标准';
+  el.innerHTML = `
+    <div class="card goal-ring-card ${closed ? 'goal-ring-closed' : ''}">
+      <div class="goal-ring-wrap">
+        <svg class="goal-ring" viewBox="0 0 80 80" role="img" aria-label="今日 XP 目标进度">
+          <circle class="goal-ring-track" cx="40" cy="40" r="${radius}"></circle>
+          <circle class="goal-ring-fill${visual <= 0 ? ' is-empty' : ''}" cx="40" cy="40" r="${radius}"
+            stroke-dasharray="${dash} ${gap}"></circle>
+        </svg>
+        <div class="goal-ring-num"><strong>${xp}</strong><span>/${goal}</span><em>XP</em></div>
+      </div>
+      <div class="goal-ring-info">
+        <div class="goal-ring-title">今日目标 ${xp} / ${goal} XP · ${escapeHtml(tierLabel)}档</div>
+        <div class="text-sm text-muted">${escapeHtml(hint)}</div>
+        <div class="goal-ring-tags">
+          <span class="tag ${output ? 'tag-green' : 'tag-blue'}">${output ? '已完成输出动作' : '还需要输出型动作'}</span>
+          <span class="tag tag-blue">打卡线 ${STREAK_LINE} XP</span>
+        </div>
       </div>
     </div>
   `;
 }
 
-function renderHome(){
-  const week = getCurrentWeek();
-  const plan = WEEK_PLAN[week-1] || WEEK_PLAN[0];
-  const sub = $('home-sub');
-  if(sub) sub.textContent = `${greetingText()} · 第 ${week} 周 · 目标 70 分`;
-
-  const weekCard = $('home-week-card');
-  if(weekCard){
-    weekCard.innerHTML = `
-      <div class="week-card">
-        <div class="week-label">第 ${week} 周 / 共 12 周</div>
-        <div class="week-title">${escapeHtml(plan.title)}</div>
-        <div class="week-phase">${plan.phase === '基础期' ? '🟢 基础期' : plan.phase === '强化期' ? '🟡 强化期' : '🔴 冲刺期'}</div>
-        <div class="progress-bar"><div class="fill" style="width:${(week/12*100).toFixed(1)}%"></div></div>
+function renderWeekStrip(){
+  const el = $('home-week-strip');
+  if(!el) return;
+  const cells = getWeekDates();
+  const qualified = getWeekQualifiedCount();
+  const isRepairWeekAvailable = canRepair().ok;
+  el.innerHTML = `
+    <div class="card week-strip-card">
+      <div class="week-strip-head">
+        <span class="week-strip-title">本周 ${qualified} / 7 天</span>
+        <span class="week-strip-sub">连续 ${getStreak()} 天 · 最长 ${Math.max(getStreak(), safeNumber(state.gamification.streak.best))} 天</span>
       </div>
-    `;
-  }
-
-  const dueCards = SR.getDueIds().length;
-  const streak = getStreak();
-  const studyMin = getTodayStudyMinutes();
-  const errors = state.errors.filter(error=>!error.cleared).length;
-  const statsEl = $('home-stats');
-  if(statsEl){
-    statsEl.innerHTML = `
-      <div class="stat-box"><div class="stat-num">${dueCards}</div><div class="stat-label">待复习卡片</div></div>
-      <div class="stat-box"><div class="stat-num">${streak}</div><div class="stat-label">连续天数🔥</div></div>
-      <div class="stat-box"><div class="stat-num">${studyMin}</div><div class="stat-label">今日(分钟)</div></div>
-      <div class="stat-box"><div class="stat-num ${errors ? 'red' : ''}">${errors}</div><div class="stat-label">错题数</div></div>
-    `;
-  }
-
-  const tasks = [];
-  (plan.skills || []).forEach(sid=>{
-    const skill = findSkill(sid);
-    if(!skill) return;
-    const done = countSkillDone(sid);
-    tasks.push({type:'练习', name:skill.name, desc:`${done}/${skill.exercises.length} 已完成`, sid, kind:'skill', done:done >= skill.exercises.length});
-  });
-  (plan.decks || []).forEach(deckKey=>{
-    const deck = CARD_DB[deckKey];
-    if(!deck) return;
-    const info = getDeckInfo(deckKey);
-    tasks.push({type:'复习', name:deck.name, desc:`${info.due} 张待复习 · ${info.fresh} 张未学`, deck:deckKey, kind:'card', done:info.due === 0});
-  });
-
-  const taskHtml = tasks.length ? tasks.map(task=>`
-    <div class="task-item" data-action="${task.kind === 'skill' ? 'open-skill' : 'open-deck'}" data-id="${escapeAttr(task.kind === 'skill' ? task.sid : task.deck)}">
-      <div class="task-check ${task.done ? 'done' : ''}">${task.done ? '✓' : ''}</div>
-      <div class="task-info">
-        <div class="task-name">${escapeHtml(task.name)}</div>
-        <div class="task-desc">${escapeHtml(task.desc)}</div>
+      <div class="week-strip">
+        ${cells.map(cell=>{
+          const dayState = getDayState(cell.date);
+          const isToday = cell.date === todayKey();
+          return `<div class="week-cell" data-state="${dayState}" ${isToday ? 'data-today="1"' : ''}>
+            <span class="week-cell-label">${cell.label}</span>
+            <span class="week-cell-dot"></span>
+          </div>`;
+        }).join('')}
       </div>
-      <span class="tag ${task.type === '练习' ? 'tag-blue' : 'tag-yellow'}">${task.type}</span>
+      <div class="week-strip-foot">
+        <span class="week-legend"><i data-state="done"></i>达标</span>
+        <span class="week-legend"><i data-state="partial"></i>学过未达标</span>
+        <span class="week-legend"><i data-state="repair"></i>补签</span>
+        ${isRepairWeekAvailable ? '<button class="btn btn-outline btn-sm" data-action="repair-streak">补签昨天</button>' : ''}
+      </div>
     </div>
-  `).join('') : '<div class="empty-hint">本周计划暂无任务，去练习页自由训练吧</div>';
+  `;
+}
 
-  const tasksEl = $('home-tasks');
-  if(tasksEl){
-    tasksEl.innerHTML = `<div class="task-list">${taskHtml}</div>`;
-    const oldPlan = $('home-error-plan-card');
-    if(oldPlan) oldPlan.remove();
-    const oldGoal = $('home-goal-card');
-    if(oldGoal) oldGoal.remove();
-    const goalWrap = document.createElement('div');
-    goalWrap.innerHTML = renderGoalCard();
-    if(goalWrap.firstElementChild) tasksEl.insertAdjacentElement('beforebegin', goalWrap.firstElementChild);
-    const planHtml = renderHomeErrorPlan();
-    if(planHtml) tasksEl.insertAdjacentHTML('beforebegin', planHtml);
-  }
-
+function renderPath(){
+  const el = $('home-path');
+  if(!el) return;
+  const nodes = getTodayNodes();
+  const currentIdx = nodes.findIndex(node=>!node.done);
+  const doneCount = nodes.filter(node=>node.done).length;
+  el.innerHTML = `
+    <div class="path-summary text-sm text-muted">今日路径 ${doneCount} / 3 完成 · 节点可自由选择，不锁定顺序</div>
+    <div class="path-list">
+      ${nodes.map((node, i)=>`
+        <div class="path-node ${node.done ? 'done' : ''} ${i === currentIdx ? 'current' : ''}"
+             data-action="${escapeAttr(node.action)}" data-id="${escapeAttr(node.id || '')}"
+             ${node.kind === 'skill' && !node.id ? 'data-stop="1"' : ''}>
+          <span class="path-index">${node.done ? '✓' : i + 1}</span>
+          <div class="path-info">
+            <div class="path-title">${escapeHtml(node.title)}</div>
+            <div class="path-desc">${escapeHtml(node.desc)}</div>
+          </div>
+          <span class="path-arrow">›</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
   const startBtn = $('home-start-btn');
   if(startBtn){
-    const pendingSkill = tasks.find(task=>task.kind === 'skill' && !task.done);
-    const pendingCard = tasks.find(task=>task.kind === 'card' && task.desc.indexOf('0 张待复习') !== 0);
-    if(pendingSkill){
-      startBtn.innerHTML = `<button class="btn btn-primary btn-block" data-action="open-skill" data-id="${escapeAttr(pendingSkill.sid)}">▶ 开始今日练习</button>`;
-    }else if(pendingCard){
-      startBtn.innerHTML = `<button class="btn btn-accent btn-block" data-action="open-deck" data-id="${escapeAttr(pendingCard.deck)}">📖 去复习卡片</button>`;
+    const pending = currentIdx >= 0 ? nodes[currentIdx] : null;
+    if(pending){
+      startBtn.innerHTML = `<button class="btn btn-primary btn-block" data-action="${escapeAttr(pending.action)}" data-id="${escapeAttr(pending.id || '')}">▶ 开始：${escapeHtml(pending.title)}</button>`;
     }else{
-      startBtn.innerHTML = `<button class="btn btn-primary btn-block" data-action="start-free-practice">✏️ 开始自由练习</button>`;
+      startBtn.innerHTML = `<button class="btn btn-outline btn-block" data-action="start-free-practice">✅ 今日三步已完成 · 自由加练</button>`;
     }
   }
+}
+
+function renderHome(){
+  const ctx = getExamContext();
+  const plan = WEEK_PLAN[ctx.week-1] || WEEK_PLAN[0];
+  const sub = $('home-sub');
+  if(sub){
+    sub.textContent = ctx.expired
+      ? `${greetingText()} · 12 周已完成 · 自由冲刺`
+      : `${greetingText()} · 第 ${ctx.week} 周 · 目标 70 分`;
+  }
+  renderExamStrip(ctx);
+  renderWeekCard(ctx, plan);
+  renderGoalRing();
+  renderWeekStrip();
+  renderPath();
   renderBackupReminder();
 }
 
 function goToSkill(sid){
   switchView('practice');
   openSkill(sid, true);
-}
-function goToDeckReview(deckKey){
-  switchView('review');
-  startDeckReview(deckKey);
 }
 
 /* ============================================================
@@ -1269,6 +1530,14 @@ let reviewIdx = 0;
 let reviewTimer = null;
 let reviewTimerStart = 0;
 let reviewActive = false;
+let reviewFlipped = false;
+let reviewRequeued = new Set();     // 每组每卡最多回流一次
+let reviewReviewedIds = new Set();  // 覆盖张数按去重卡片计
+let reviewCombo = 0;
+let reviewPeakCombo = 0;
+let reviewRequeueCount = 0;
+let reviewStartAt = 0;
+let reviewFlash = '';               // 评分后的一行反馈，跨到下一张卡展示
 let reviewStats = {again:0, hard:0, good:0};
 
 function getDeckInfo(deckKey){
@@ -1360,6 +1629,14 @@ function startReviewSession(cards){
   reviewCards = cards;
   reviewIdx = 0;
   reviewStats = {again:0, hard:0, good:0};
+  reviewFlipped = false;
+  reviewRequeued = new Set();
+  reviewReviewedIds = new Set();
+  reviewCombo = 0;
+  reviewPeakCombo = 0;
+  reviewRequeueCount = 0;
+  reviewStartAt = Date.now();
+  reviewFlash = '';
   reviewActive = true;
   $('review-decks') && $('review-decks').classList.add('hidden');
   $('review-session') && $('review-session').classList.remove('hidden');
@@ -1370,6 +1647,18 @@ function startReviewSession(cards){
   recordStudyDay();
 }
 
+function setRateButtonsEnabled(enabled){
+  const group = $('rate-btns');
+  if(!group) return;
+  group.querySelectorAll('.rate-btn').forEach(btn=>{ btn.disabled = !enabled; });
+  group.classList.toggle('locked', !enabled);
+}
+function updateReviewCombo(){
+  const combo = $('review-combo');
+  if(!combo) return;
+  if(!reviewActive){ combo.textContent = ''; return; }
+  combo.textContent = reviewCombo >= 2 ? `连对 ${reviewCombo}` : '';
+}
 function showReviewCard(){
   if(reviewIdx >= reviewCards.length){
     showReviewSummary();
@@ -1382,8 +1671,14 @@ function showReviewCard(){
   if(back) back.textContent = card.back || '';
   if(example) example.textContent = card.example ? '💡 ' + card.example : '';
   $('flashcard') && $('flashcard').classList.remove('flipped');
+  reviewFlipped = false;
+  setRateButtonsEnabled(false);
+  const feedback = $('review-feedback');
+  if(feedback) feedback.textContent = reviewFlash || '先翻牌看完答案，再评分';
+  reviewFlash = '';
   const progress = $('review-progress');
   if(progress) progress.textContent = `${reviewIdx+1}/${reviewCards.length}`;
+  updateReviewCombo();
   if(state.timerEnabled && $('review-timer-bar')) startReviewTimer();
   else if($('review-timer-bar')){
     $('review-timer-bar').classList.add('hidden');
@@ -1394,24 +1689,37 @@ function showReviewCard(){
 function showReviewSummary(){
   if(reviewTimer) clearInterval(reviewTimer);
   reviewActive = false;
-  const total = reviewStats.again + reviewStats.hard + reviewStats.good;
+  reviewFlash = '';
+  const covered = reviewReviewedIds.size;
+  const ratingCount = reviewStats.again + reviewStats.hard + reviewStats.good;
+  const minutes = Math.max(1, Math.round((Date.now() - reviewStartAt) / 60000));
   $('flashcard-container') && $('flashcard-container').classList.add('hidden');
   $('rate-btns') && $('rate-btns').classList.add('hidden');
   $('review-timer-bar') && $('review-timer-bar').classList.add('hidden');
+  const feedback = $('review-feedback');
+  if(feedback) feedback.textContent = '';
+  updateReviewCombo();
   const progress = $('review-progress');
-  if(progress) progress.textContent = `${total}/${total}`;
+  if(progress) progress.textContent = `${covered}/${covered}`;
   const panel = $('review-summary-panel');
   if(panel){
     panel.innerHTML = `
       <div class="card session-summary">
         <div class="summary-emoji">🎉</div>
         <div class="summary-title">本组复习完成</div>
-        <div class="summary-sub">共 ${total} 张卡片</div>
+        <div class="summary-sub">覆盖 ${covered} 张卡片 · 评分 ${ratingCount} 次</div>
+        <div class="summary-metrics">
+          <div class="summary-metric"><strong>${covered}</strong><span>覆盖张数</span></div>
+          <div class="summary-metric"><strong>${minutes}</strong><span>用时(分钟)</span></div>
+          <div class="summary-metric"><strong>${reviewPeakCombo}</strong><span>连对峰值</span></div>
+          <div class="summary-metric"><strong>${reviewRequeueCount}</strong><span>回流张数</span></div>
+        </div>
         <div class="summary-row">
           <span class="tag tag-red">😵 忘了 ${reviewStats.again}</span>
           <span class="tag tag-yellow">🤔 模糊 ${reviewStats.hard}</span>
           <span class="tag tag-green">💪 记住了 ${reviewStats.good}</span>
         </div>
+        <div class="summary-note text-sm text-muted">这组够了，休息一下再看下一组。</div>
         <div class="summary-actions">
           <button class="btn btn-primary btn-sm" onclick="startDailyReview()">再来一组</button>
           <button class="btn btn-outline btn-sm" onclick="exitReview()">返回卡组</button>
@@ -1426,23 +1734,45 @@ function flipCard(){
   const card = $('flashcard');
   if(!card) return;
   card.classList.toggle('flipped');
+  reviewFlipped = card.classList.contains('flipped');
+  setRateButtonsEnabled(reviewFlipped);
+  const feedback = $('review-feedback');
+  if(feedback) feedback.textContent = reviewFlipped ? '看完答案后，选择你的掌握程度' : '先翻牌看完答案，再评分';
   if(reviewTimer) clearInterval(reviewTimer);
+  const bar = $('review-timer-bar');
+  if(bar) bar.classList.remove('warning','danger');
 }
 
 function rateCard(rating){
-  if(!reviewActive || reviewIdx >= reviewCards.length) return;
+  if(!reviewActive || !reviewFlipped || reviewIdx >= reviewCards.length) return;
   const card = reviewCards[reviewIdx];
-  SR.rate(card.id, rating);
+  const record = SR.rate(card.id, rating);
   logActivity('review', card.id);
-  if(!grantXp({action:'card', id:card.id})) saveState();
+  const gained = grantXp({action:'card', id:card.id});
+  if(!gained) saveState();
+
+  let requeued = false;
   if(rating === 1){
     reviewStats.again++;
+    reviewCombo = 0;
     addError(card.front, '', card.back, '卡片复习-忘了', 'card', card.id);
-  }else if(rating === 2){
-    reviewStats.hard++;
+    if(!reviewRequeued.has(card.id)){
+      reviewRequeued.add(card.id);
+      reviewCards.push(card);
+      reviewRequeueCount++;
+      requeued = true;
+    }
   }else{
-    reviewStats.good++;
+    if(rating === 2) reviewStats.hard++;
+    else reviewStats.good++;
+    reviewCombo++;
+    if(reviewCombo > reviewPeakCombo) reviewPeakCombo = reviewCombo;
   }
+  reviewReviewedIds.add(card.id);
+
+  const intervalDays = safeNumber(record && record.interval);
+  const nextText = rating === 1 ? '10 分钟后再见' : (intervalDays > 0 ? `${intervalDays} 天后再见` : '明天再见');
+  reviewFlash = `${rating === 1 ? '忘了' : rating === 2 ? '模糊' : '记住了'} · ${nextText}${gained ? ` · +${gained} XP` : ''}${requeued ? ' · 本组末尾再出现一次' : ''}`;
   reviewIdx++;
   addStudyTime(15000);
   showReviewCard();
@@ -1451,9 +1781,8 @@ function rateCard(rating){
 function startReviewTimer(){
   const bar = $('review-timer-bar');
   const fill = $('review-timer-fill');
-  const card = $('flashcard');
   if(!bar || !fill) return;
-  bar.classList.remove('hidden','warning','danger');
+  bar.classList.remove('hidden','warning','danger','hint');
   reviewTimerStart = Date.now();
   const total = REVIEW_CARD_TIME * 1000;
   if(reviewTimer) clearInterval(reviewTimer);
@@ -1466,7 +1795,10 @@ function startReviewTimer(){
     else bar.className = 'timer-bar';
     if(elapsed >= total){
       clearInterval(reviewTimer);
-      if(card && !card.classList.contains('flipped')) flipCard();
+      // 只提示“可翻牌”，不强制翻面
+      bar.className = 'timer-bar hint';
+      const feedback = $('review-feedback');
+      if(feedback && !reviewFlipped) feedback.textContent = '时间到了，可以翻牌了';
     }
   }, 200);
 }
@@ -1474,8 +1806,14 @@ function startReviewTimer(){
 function exitReview(){
   if(reviewTimer) clearInterval(reviewTimer);
   reviewActive = false;
+  reviewFlipped = false;
+  reviewFlash = '';
   reviewCards = [];
   reviewIdx = 0;
+  const combo = $('review-combo');
+  if(combo) combo.textContent = '';
+  const feedback = $('review-feedback');
+  if(feedback) feedback.textContent = '';
   $('review-summary-panel') && $('review-summary-panel').classList.add('hidden');
   renderReview();
 }
@@ -1487,7 +1825,7 @@ let practiceMode = 'list';
 let currentSkill = null;
 let currentExIdx = 0;
 let exTimer = null;
-let exTimerStart = 0;
+let exTimerState = null;   // {limitMs, elapsedMs, running, lastTickAt}，支持暂停
 let draftTimer = null;
 let pendingReviewNote = null;
 let vocabQueue = [];
@@ -1685,9 +2023,10 @@ function openExercise(idx, skipFlush){
   const answerEl = $('ex-answer');
   if(answerEl){
     answerEl.value = draft?.answer || '';
-    answerEl.oninput = scheduleDraftSave;
+    answerEl.oninput = ()=>{ scheduleDraftSave(); renderWordCount(); };
     answerEl.onblur = flushDraftSave;
   }
+  renderWordCount();
   updateDraftStatus(draft ? `已恢复 ${formatDateTime(draft.updatedAt)} 的草稿` : '', !!draft);
 
   const refEl = $('ex-ref');
@@ -1696,16 +2035,17 @@ function openExercise(idx, skipFlush){
       <button class="btn btn-outline btn-sm ref-copy" data-action="copy-ref">复制</button>`;
     refEl.classList.remove('show');
   }
+  const coverageEl = $('ex-coverage');
+  if(coverageEl){
+    coverageEl.className = 'ex-coverage hidden';
+    coverageEl.innerHTML = '';
+  }
   $('self-rate') && $('self-rate').classList.add('hidden');
 
   const isEssayTopic = currentSkill.id.startsWith('s5-1') || currentSkill.id.startsWith('s5-2');
   const timeLimit = isEssayTopic ? EX_TIME_SHORT : EX_TIME_NORMAL;
   if(state.timerEnabled) startExTimer(timeLimit);
-  else{
-    $('ex-timer-bar') && $('ex-timer-bar').classList.add('hidden');
-    const text = $('ex-timer-text');
-    if(text) text.textContent = '';
-  }
+  else hideExTimer();
 
   const nav = $('ex-nav');
   if(nav){
@@ -1724,38 +2064,174 @@ function startExTimer(seconds){
   const fill = $('ex-timer-fill');
   const text = $('ex-timer-text');
   if(!bar || !fill || !text) return;
-  bar.classList.remove('hidden','warning','danger');
-  exTimerStart = Date.now();
-  const total = seconds * 1000;
+  stopExTimer();
+  exTimerState = {
+    limitMs: Math.max(1000, safeNumber(seconds, EX_TIME_NORMAL) * 1000),
+    elapsedMs: 0,
+    running: true,
+    lastTickAt: Date.now()
+  };
+  bar.classList.remove('hidden','warning','danger','paused');
+  const pauseBtn = $('ex-pause');
+  if(pauseBtn) pauseBtn.classList.remove('hidden');
+  renderExTimer();
+  exTimer = setInterval(tickExTimer, 500);
+}
+function tickExTimer(){
+  if(!exTimerState || !exTimerState.running) return;
+  const now = Date.now();
+  exTimerState.elapsedMs += Math.max(0, now - exTimerState.lastTickAt);
+  exTimerState.lastTickAt = now;
+  renderExTimer();
+}
+function renderExTimer(){
+  const bar = $('ex-timer-bar');
+  const fill = $('ex-timer-fill');
+  const text = $('ex-timer-text');
+  if(!bar || !fill || !text || !exTimerState) return;
+  const remain = Math.max(0, exTimerState.limitMs - exTimerState.elapsedMs);
+  const pct = Math.max(0, remain / exTimerState.limitMs);
+  fill.style.width = (pct * 100) + '%';
+  const mins = Math.floor(remain / 60000);
+  const secs = Math.floor((remain % 60000) / 1000);
+  text.textContent = exTimerState.running
+    ? `${mins}:${String(secs).padStart(2,'0')}`
+    : `已暂停 · 剩 ${mins}:${String(secs).padStart(2,'0')}`;
+  bar.className = 'timer-bar' + (exTimerState.running ? '' : ' paused') + (pct < 0.3 ? ' danger' : pct < 0.5 ? ' warning' : '');
+  const pauseBtn = $('ex-pause');
+  if(pauseBtn) pauseBtn.textContent = exTimerState.running ? '暂停' : '继续';
+  if(remain <= 0){
+    if(exTimer) clearInterval(exTimer);
+    exTimer = null;
+    exTimerState.running = false;
+    text.textContent = '⏰ 时间到！';
+    if(pauseBtn) pauseBtn.classList.add('hidden');
+  }
+}
+function pauseExTimer(){
+  if(!exTimerState || !exTimerState.running) return;
+  tickExTimer();
+  exTimerState.running = false;
   if(exTimer) clearInterval(exTimer);
-  exTimer = setInterval(()=>{
-    const elapsed = Date.now() - exTimerStart;
-    const remain = Math.max(0, total - elapsed);
-    const pct = Math.max(0, remain / total);
-    fill.style.width = (pct * 100) + '%';
-    const mins = Math.floor(remain / 60000);
-    const secs = Math.floor((remain % 60000) / 1000);
-    text.textContent = `${mins}:${String(secs).padStart(2,'0')}`;
-    if(pct < 0.3) bar.className = 'timer-bar danger';
-    else if(pct < 0.5) bar.className = 'timer-bar warning';
-    else bar.className = 'timer-bar';
-    if(remain <= 0){
-      clearInterval(exTimer);
-      text.textContent = '⏰ 时间到！';
+  exTimer = null;
+  renderExTimer();
+}
+function resumeExTimer(){
+  if(!exTimerState || exTimerState.running) return;
+  if(exTimerState.elapsedMs >= exTimerState.limitMs) return;
+  exTimerState.running = true;
+  exTimerState.lastTickAt = Date.now();
+  if(exTimer) clearInterval(exTimer);
+  exTimer = setInterval(tickExTimer, 500);
+  renderExTimer();
+}
+function toggleExTimer(){
+  if(!exTimerState) return;
+  if(exTimerState.running) pauseExTimer();
+  else resumeExTimer();
+}
+function stopExTimer(){
+  if(exTimer) clearInterval(exTimer);
+  exTimer = null;
+  if(exTimerState) exTimerState.running = false;
+}
+function hideExTimer(){
+  stopExTimer();
+  exTimerState = null;
+  const bar = $('ex-timer-bar');
+  if(bar) bar.classList.add('hidden');
+  const text = $('ex-timer-text');
+  if(text) text.textContent = '';
+  const pauseBtn = $('ex-pause');
+  if(pauseBtn) pauseBtn.classList.add('hidden');
+}
+function getExElapsedSec(){
+  return exTimerState ? Math.round(exTimerState.elapsedMs / 1000) : 0;
+}
+
+/* 字数只作提示：按题型默认目标，超过目标或低于目标 10% 用主色提醒，不用红色叉号 */
+function countAnswerWords(text){
+  return String(text || '').replace(/\s/g, '').length;
+}
+function renderWordCount(){
+  const el = $('ex-wordcount');
+  if(!el) return;
+  const answerEl = $('ex-answer');
+  const count = countAnswerWords(answerEl ? answerEl.value : '');
+  const type = currentSkill ? findSkillType(currentSkill.id) : null;
+  const limit = type ? getWordLimit(type.typeId) : 0;
+  if(!limit){
+    el.className = 'ex-wordcount';
+    el.textContent = `字数 ${count}`;
+    return;
+  }
+  const ratio = count / limit;
+  const warn = count > 0 && (count > limit || ratio < 0.9);
+  el.className = 'ex-wordcount' + (warn ? ' warn' : '');
+  el.textContent = `字数 ${count} / 建议 ${limit}`;
+}
+
+/* 要点覆盖只对 27 道带 ①② 的题生效；只作提示，不判对错、不回写自评 */
+function normalizeForMatch(text){
+  return String(text || '').replace(/[\s，。；、：:,."'“”‘’（）()【】\[\]—\-·!！?？]/g, '').toLowerCase();
+}
+function getRefPoints(ref){
+  const text = String(ref || '');
+  if(!/[①②③④⑤⑥]/.test(text)) return [];
+  const parts = text.split(/(?=[①②③④⑤⑥])/).map(part=>part.trim()).filter(Boolean)
+    .map(part=>part.replace(/^[①②③④⑤⑥]\s*/, ''));
+  return parts.length >= 2 ? parts : [];
+}
+function getCoverage(answer, points){
+  const norm = normalizeForMatch(answer);
+  const missed = [];
+  points.forEach(point=>{
+    const target = normalizeForMatch(point);
+    if(!target || !norm){
+      missed.push(point);
+      return;
     }
-  }, 500);
+    const grams = [];
+    for(let i=0;i<target.length-1;i++) grams.push(target.slice(i, i+2));
+    const hit = grams.filter(gram=>norm.includes(gram)).length;
+    if(!grams.length || hit / grams.length < 0.5) missed.push(point);
+  });
+  return {covered: points.length - missed.length, missed};
+}
+function renderCoverage(){
+  const el = $('ex-coverage');
+  if(!el || !currentSkill) return;
+  const ex = currentSkill.exercises[currentExIdx];
+  const points = getRefPoints(ex ? ex.ref : '');
+  if(!points.length){
+    el.className = 'ex-coverage hidden';
+    el.innerHTML = '';
+    return;
+  }
+  const answerEl = $('ex-answer');
+  const result = getCoverage(answerEl ? answerEl.value : '', points);
+  const missedText = result.missed.map(point=>{
+    const label = String(point).split(/[。；;]/)[0] || point;
+    return label.length > 12 ? label.slice(0, 12) + '…' : label;
+  }).join('、');
+  el.className = 'ex-coverage';
+  el.innerHTML = `
+    <div class="coverage-title">要点覆盖 ${result.covered} / ${points.length}</div>
+    <div class="coverage-note">${result.missed.length ? `还差「${escapeHtml(missedText)}」` : '要点均已提及'} · 仅作提示，不判分</div>
+  `;
 }
 
 function showRefAnswer(){
   const ref = $('ex-ref');
   if(ref) ref.classList.add('show');
   $('self-rate') && $('self-rate').classList.remove('hidden');
-  if(exTimer) clearInterval(exTimer);
+  pauseExTimer();
+  renderCoverage();
   addStudyTime(60000);
 }
 
 function skipExercise(){
-  if(exTimer) clearInterval(exTimer);
+  stopExTimer();
   flushDraftSave();
   const nextIdx = currentExIdx + 1;
   if(nextIdx < currentSkill.exercises.length) openExercise(nextIdx, true);
@@ -1770,18 +2246,24 @@ function selfRate(rating){
   const ex = currentSkill.exercises[currentExIdx];
   const previous = state.exerciseResults[key];
   const wasMastered = Boolean(previous && previous.rate >= 2);
+  const points = getRefPoints(ex.ref);
+  const coverage = points.length ? getCoverage(answer, points) : null;
   state.exerciseResults[key] = {
     rate: rating,
     answer,
     timestamp: Date.now(),
     skillId: currentSkill.id,
-    exIdx: currentExIdx
+    exIdx: currentExIdx,
+    durationSec: getExElapsedSec(),
+    wordCount: countAnswerWords(answer),
+    covered: coverage ? coverage.covered : 0
   };
   logActivity('exercise', key);
   if(rating === 1) addError(ex.q, answer, ex.ref, '需再练', 'exercise', key);
   clearCurrentDraft();
   saveState();
   grantXp({action:'exercise', id:key, firstXp: wasMastered ? 3 : undefined});
+  stopExTimer();
   pendingReviewNote = {
     key,
     rating,
@@ -1815,6 +2297,7 @@ function saveReviewNote(){
   if(issues.length || note){
     state.reviewNotes.push({...pendingReviewNote, issues, note});
     saveState();
+    grantXp({action:'note', id:pendingReviewNote.key || 'note'});
   }
   finishReviewNote();
 }
@@ -1831,7 +2314,7 @@ function finishReviewNote(){
 }
 
 function backToSkill(skipFlush){
-  if(exTimer) clearInterval(exTimer);
+  stopExTimer();
   const panel = $('practice-exercise');
   if(!skipFlush && panel && !panel.classList.contains('hidden')) flushDraftSave();
   if(currentSkill){
@@ -1842,7 +2325,7 @@ function backToSkill(skipFlush){
 }
 
 function backToSkillList(){
-  if(exTimer) clearInterval(exTimer);
+  stopExTimer();
   const panel = $('practice-exercise');
   if(panel && !panel.classList.contains('hidden')) flushDraftSave();
   currentSkill = null;
@@ -1921,6 +2404,7 @@ function rateVocabAnswer(correct){
     addError(currentVocabCard.front, $('vocab-answer')?.value || '', currentVocabCard.back, '表达口语化', 'exercise', 'vocab-' + currentVocabCard.id);
   }
   saveState();
+  grantXp({action:'vocab', id:currentVocabCard.id});
   nextVocabQuestion(true);
 }
 function nextVocabQuestion(countSkip){
@@ -2022,6 +2506,7 @@ function rateMaterialAnswer(correct){
     });
   }
   saveState();
+  grantXp({action:'material', id:currentMaterial.id});
   nextMaterialQuestion(true);
 }
 function nextMaterialQuestion(countSkip){
@@ -2118,6 +2603,7 @@ function finishMockExam(){
   });
   addStudyTime(duration);
   saveState();
+  grantXp({action:'mock', id:'mock'});
   mockStartAt = 0;
   showPracticePanel('list');
   renderPractice();
@@ -2624,6 +3110,32 @@ function renderSettings(){
       </div>
       <input type="date" class="date-input" value="${state.startDate}" max="${todayKey()}" onchange="setStartDate(this.value)">
     </div>
+    <div class="setting-row">
+      <div class="setting-main">
+        <div class="setting-label">🎯 考试日期</div>
+        <div class="setting-desc">${state.examDate ? '首页显示「距考试 n 天」' : '还没填写，首页会提示补填'}</div>
+      </div>
+      <input type="date" class="date-input" value="${state.examDate || ''}" onchange="setExamDate(this.value)">
+    </div>
+    <div class="setting-row setting-row-col">
+      <div class="setting-label">🚩 每日目标</div>
+      <div class="setting-desc">改档立即生效，已获得的 XP 不清零；打卡线固定 ${STREAK_LINE} XP，与档位无关</div>
+      <div class="tier-seg" id="goal-tier-seg">
+        ${GOAL_TIERS.map(tier=>`
+          <button class="tier-btn ${state.gamification.goal.tier === tier.tier ? 'active' : ''}"
+                  data-action="set-goal-tier" data-id="${tier.tier}">
+            <strong>${tier.label}</strong><span>${tier.xp} XP</span><em>${tier.desc}</em>
+          </button>
+        `).join('')}
+      </div>
+    </div>
+    <div class="setting-row setting-row-col">
+      <div class="setting-label">🎫 补签券</div>
+      <div class="setting-desc">${renderRepairDesc()}</div>
+      <div class="setting-btns">
+        <button class="btn ${canRepair().ok ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="repair-streak">补签昨天</button>
+      </div>
+    </div>
     <div class="setting-row setting-row-col">
       <div class="setting-label">💾 数据备份</div>
       <div class="setting-desc">记录只保存在本机浏览器，换设备或清理缓存前请先导出</div>
@@ -2677,6 +3189,39 @@ function setStartDate(value){
   toast('备考起始日已更新');
   renderHome();
   renderSettings();
+}
+function setExamDate(value){
+  if(!isDateKey(value)){
+    state.examDate = null;
+    saveState();
+    renderHome();
+    renderSettings();
+    return;
+  }
+  state.examDate = value;
+  saveState();
+  toast('考试日期已更新');
+  renderHome();
+  renderSettings();
+}
+function openExamDateSetting(){
+  switchView('stats');
+  requestAnimationFrame(()=>{
+    const el = $('settings-card');
+    if(!el) return;
+    el.scrollIntoView({behavior:'smooth', block:'center'});
+    el.classList.add('highlight');
+    setTimeout(()=>el.classList.remove('highlight'), 1400);
+  });
+}
+function renderRepairDesc(){
+  const repair = getRepairState();
+  if(repair.used){
+    return `本周已补签 ${repair.forDate || '昨天'}，下周一会自动发下一张，不累积`;
+  }
+  const check = canRepair();
+  if(check.ok) return '本周还有 1 张免费补签券，可补昨天（补签本身不发 XP）';
+  return `本周还有 1 张免费补签券 · ${check.reason}`;
 }
 
 function buildBackupPayload(){
@@ -2921,6 +3466,8 @@ function maybeShowOnboarding(){
   if(!modal) return;
   const input = $('onboarding-start-date');
   if(input) input.value = state.startDate;
+  const examInput = $('onboarding-exam-date');
+  if(examInput && state.examDate) examInput.value = state.examDate;
   setTimeout(()=>modal.classList.add('show'), 150);
 }
 function openGuide(){
@@ -2928,6 +3475,8 @@ function openGuide(){
   if(!modal) return;
   const input = $('onboarding-start-date');
   if(input) input.value = state.startDate;
+  const examInput = $('onboarding-exam-date');
+  if(examInput) examInput.value = state.examDate || '';
   modal.classList.add('show');
 }
 function finishOnboarding(){
@@ -2935,6 +3484,8 @@ function finishOnboarding(){
   if(input && isDateKey(input.value) && parseDateKey(input.value) <= startOfDay(new Date())){
     state.startDate = input.value;
   }
+  const examInput = $('onboarding-exam-date');
+  if(examInput && isDateKey(examInput.value)) state.examDate = examInput.value;
   state.onboarded = true;
   saveState();
   const modal = $('onboarding-modal');
@@ -3038,9 +3589,14 @@ function copyCurrentRef(btn){
 /* 动态渲染的 HTML 只带 data-action / data-*，统一由 document 级委托分派 */
 const ACTION_HANDLERS = {
   'open-skill': el => goToSkill(el.dataset.id),
-  'open-deck': el => goToDeckReview(el.dataset.id),
   'start-deck': el => startDeckReview(el.dataset.id),
+  'start-daily-review': () => { switchView('review'); startDailyReview(); },
   'start-free-practice': () => switchView('practice'),
+  'start-mock-exam': () => { switchView('practice'); startMockExam(); },
+  'open-error-plan': () => openDailyErrorPlan(),
+  'open-exam-date': () => openExamDateSetting(),
+  'set-goal-tier': el => setGoalTier(el.dataset.id),
+  'repair-streak': () => applyRepair(),
   'toggle-skill-type': el => toggleSkillType(el.dataset.id),
   'open-exercise': el => openExercise(Number(el.dataset.idx)),
   'copy-ref': el => copyCurrentRef(el),
@@ -3083,7 +3639,11 @@ function bindGlobalEvents(){
     });
 
     document.addEventListener('visibilitychange', ()=>{
-      if(document.visibilityState === 'hidden' && practiceMode === 'exercise') flushDraftSave();
+      if(document.visibilityState !== 'hidden') return;
+      if(practiceMode === 'exercise'){
+        flushDraftSave();
+        pauseExTimer();   // 切后台不扣练习时间
+      }
     });
 
     document.addEventListener('click', event=>{

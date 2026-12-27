@@ -27,11 +27,13 @@
       <h1>申论修炼台</h1>
       <div class="sub" id="home-sub">目标70分 · 12周计划</div>
     </div>
+    <div id="home-exam-strip"></div>
     <div id="home-week-card"></div>
-    <div class="stat-row" id="home-stats"></div>
+    <div id="home-goal-ring"></div>
+    <div id="home-week-strip"></div>
     <div id="backup-reminder"></div>
-    <div class="section-title"><span class="icon">📋</span>今日任务</div>
-    <div class="card" id="home-tasks"></div>
+    <div class="section-title"><span class="icon">📋</span>今日路径</div>
+    <div class="card" id="home-path"></div>
     <div id="home-start-btn" class="mt-12"></div>
   </div>
 
@@ -55,6 +57,7 @@
         <button class="btn btn-outline btn-sm" onclick="exitReview()">← 返回</button>
         <div class="review-progress" id="review-progress">0/0</div>
       </div>
+      <div class="review-combo" id="review-combo"></div>
       <div class="timer-bar" id="review-timer-bar"><div class="fill" id="review-timer-fill"></div></div>
       <div class="flashcard-container" id="flashcard-container">
         <div class="flashcard" id="flashcard" onclick="flipCard()">
@@ -71,10 +74,11 @@
         </div>
       </div>
       <div class="rate-btns" id="rate-btns">
-        <button class="rate-btn r1" onclick="rateCard(1)">😵 忘了</button>
-        <button class="rate-btn r2" onclick="rateCard(2)">🤔 模糊</button>
-        <button class="rate-btn r3" onclick="rateCard(3)">💪 记住了</button>
+        <button class="rate-btn r1" onclick="rateCard(1)" disabled>😵 忘了<small>10 分钟</small></button>
+        <button class="rate-btn r2" onclick="rateCard(2)" disabled>🤔 模糊<small>1 天</small></button>
+        <button class="rate-btn r3" onclick="rateCard(3)" disabled>💪 记住了<small>6 天</small></button>
       </div>
+      <div class="review-feedback" id="review-feedback"></div>
       <div id="review-summary-panel" class="hidden"></div>
       <div class="text-sm text-muted text-center mt-12" id="review-keyboard-hint">空格翻转 · 1/2/3 评分</div>
     </div>
@@ -135,10 +139,14 @@
         <span id="ex-counter" class="text-sm text-muted"></span>
       </div>
       <div class="timer-bar" id="ex-timer-bar"><div class="fill" id="ex-timer-fill"></div></div>
-      <div id="ex-timer-text" class="text-sm text-muted text-center mb-8"></div>
+      <div class="ex-timer-row">
+        <span id="ex-timer-text" class="text-sm text-muted"></span>
+        <button class="btn btn-outline btn-sm" id="ex-pause" onclick="toggleExTimer()">暂停</button>
+      </div>
       <div class="ex-question" id="ex-question"></div>
       <div class="ex-tip" id="ex-tip"></div>
       <textarea id="ex-answer" placeholder="在这里写下你的答案..."></textarea>
+      <div class="ex-wordcount" id="ex-wordcount"></div>
       <div class="draft-status" id="draft-status"></div>
       <div class="ex-actions">
         <button class="btn btn-primary btn-sm" onclick="showRefAnswer()">查看参考答案</button>
@@ -146,6 +154,7 @@
         <button class="btn btn-outline btn-sm" onclick="openExercise(prevExerciseIndex())">上一题</button>
       </div>
       <div class="ex-ref" id="ex-ref"></div>
+      <div class="ex-coverage hidden" id="ex-coverage"></div>
       <div class="self-rate hidden" id="self-rate">
         <div class="rate-label">自评答题质量：</div>
         <div class="rate-btns">
@@ -269,7 +278,7 @@
 </div>
 
 <!-- ============ Bottom Tab Bar ============ -->
-<nav class="tab-bar" id="tab-bar">
+<nav class="tab-bar" id="tab-bar" aria-label="主导航">
   <button class="tab active" data-view="home" onclick="switchView('home')">
     <span class="tab-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></span>首页
   </button>
@@ -349,6 +358,11 @@
       <label for="onboarding-start-date">你的备考起始日期</label>
       <input type="date" id="onboarding-start-date" class="date-input">
       <div class="setting-desc">首页会按这个日期计算你处在 12 周计划的第几周</div>
+    </div>
+    <div class="onboarding-field">
+      <label for="onboarding-exam-date">考试日期（可稍后填写）</label>
+      <input type="date" id="onboarding-exam-date" class="date-input">
+      <div class="setting-desc">用于首页显示「距考试 n 天」，留空也会提示你补填</div>
     </div>
     <div class="onboarding-actions">
       <button class="btn btn-primary btn-block" onclick="finishOnboarding()">开始今天的学习</button>
