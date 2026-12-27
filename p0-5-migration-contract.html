@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P0-5 迁移契约 · 练习记录稳定主键（v5 → v6）· 申论修炼台</title>
+<style>
+  :root{
+    --paper:#f4efe4; --ink:#241f19; --ink2:#5b5348; --ink3:#8d8375;
+    --line:#ddd3bf; --card:#fbf8f1; --primary:#2f5d50; --accent:#a8442f;
+    --gold:#9a7a2f; --ok:#2f6b4f; --warn:#9a7a2f; --bad:#a8442f;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --serif:"Songti SC","Noto Serif CJK SC",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font:15px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1000px;margin:0 auto;padding:56px 28px 100px}
+  header.top{border-bottom:2px solid var(--ink);padding-bottom:22px;margin-bottom:8px}
+  .kicker{font-size:11.5px;letter-spacing:.18em;color:var(--primary);font-weight:700;text-transform:uppercase}
+  h1{font-family:var(--serif);font-size:31px;line-height:1.35;margin:10px 0 8px;font-weight:700}
+  .lede{color:var(--ink2);font-size:14.5px;margin:0}
+  .meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:18px;font-size:12px;color:var(--ink3)}
+  .meta b{color:var(--ink2);font-weight:600}
+  h2{font-family:var(--serif);font-size:22px;margin:52px 0 6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  h3{font-size:15.5px;margin:26px 0 8px;color:var(--primary)}
+  h4{font-size:14px;margin:18px 0 6px;color:var(--ink)}
+  p{margin:10px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  code{font-family:var(--mono);font-size:12.5px;background:#eae2d2;padding:1px 5px;border-radius:3px;color:#3a3227;word-break:break-all}
+  a{color:var(--primary)}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13px;background:var(--card)}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#eae2d2;font-weight:700;font-size:12.5px}
+  td.mono,span.mono,.ev{font-family:var(--mono);font-size:12px}
+  .ev{color:var(--ink3);white-space:nowrap}
+  .scroll{overflow-x:auto;margin:14px 0}
+  .scroll table{margin:0;min-width:620px}
+  .box{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--primary);padding:14px 16px;margin:16px 0}
+  .box.warn{border-left-color:var(--warn)}
+  .box.bad{border-left-color:var(--bad)}
+  .box .t{font-weight:700;font-size:13px;margin-bottom:6px;color:var(--primary)}
+  .box.warn .t{color:var(--warn)} .box.bad .t{color:var(--bad)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+  .small{font-size:12.5px;color:var(--ink2)}
+  .toc{columns:2;column-gap:32px;font-size:13.5px;margin-top:14px}
+  @media(max-width:760px){.toc{columns:1}}
+  .toc a{text-decoration:none;display:block;padding:3px 0;border-bottom:1px dotted var(--line)}
+  pre{background:#2a251f;color:#e8dfcd;padding:12px 14px;border-radius:4px;overflow-x:auto;font-size:12px;line-height:1.7}
+  pre code{background:none;color:inherit;padding:0}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;border:1px solid var(--line);background:#f0e9da;color:var(--ink2);white-space:nowrap}
+  .pill.ok{color:var(--ok);border-color:#bcd0c3;background:#e8f0e9}
+  .pill.no{color:var(--bad);border-color:#dfc3bb;background:#f7e7e2}
+  .pill.mid{color:var(--warn);border-color:#ddceac;background:#f5efdc}
+  .dec{display:grid;grid-template-columns:44px 1fr;gap:0;border:1px solid var(--line);background:var(--card);margin:10px 0}
+  .dec .id{font-family:var(--mono);font-weight:700;font-size:12px;background:#eae2d2;display:flex;align-items:flex-start;justify-content:center;padding:12px 0}
+  .dec .body{padding:11px 14px}
+  .dec .body b{display:block;font-size:13.5px;margin-bottom:2px}
+  .dec .body span{font-size:12.5px;color:var(--ink2)}
+  .stats{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+  .stat{background:var(--card);border:1px solid var(--line);padding:8px 12px;font-size:12px;color:var(--ink2)}
+  .stat b{display:block;font-family:var(--mono);font-size:16px;color:var(--ink)}
+  .ok-t{color:var(--ok);font-weight:700}
+  .bad-t{color:var(--bad);font-weight:700}
+  .warn-t{color:var(--warn);font-weight:700}
+  hr{border:0;border-top:1px solid var(--line);margin:36px 0}
+  .foot{margin-top:46px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--ink3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="kicker">P0-5 迁移契约 · 冻结待实现 · 未写代码 / 未改 data.js / 未动仓库</div>
+  <h1>练习记录稳定主键：P0-5 契约（v5 → v6）</h1>
+  <p class="lede">内容扩展（加题、调序、删题）之前，必须把「技能 id + 数组下标」主键换成稳定题目 ID，并把现有的练习结果、草稿、错题、复盘、行为台账与 XP 幂等键一次性重映射到 v6。本文只定义契约：ID 规则、字段 schema、迁移步骤、兼容回滚、验收清单与风险；实现由全栈工程师按第 8 节的边界落地。</p>
+  <div class="meta">
+    <span><b>基线</b> main@4b3d1af（v5.0 已上线）</span>
+    <span><b>影响</b> data.js · app.js · smoke-test.js · sw.js</span>
+    <span><b>版本</b> STATE_VERSION 5 → 6</span>
+    <span><b>文档</b> 契约 v1.0 · 2026-12-28</span>
+  </div>
+</header>
+
+<div class="toc">
+  <a href="#d0">〇 一页结论：6 条决策</a>
+  <a href="#d1">一 现状与证据（4b3d1af 实测）</a>
+  <a href="#d2">二 稳定题目 ID 方案</a>
+  <a href="#d3">三 data.js 字段 schema</a>
+  <a href="#d4">四 v5 → v6 迁移步骤</a>
+  <a href="#d5">五 兼容与回滚</a>
+  <a href="#d6">六 验收清单</a>
+  <a href="#d7">七 主要风险与残余决策</a>
+  <a href="#d8">八 实现边界（交给全栈）</a>
+  <a href="#appendix">附录 A/B 映射生成与参考</a>
+</div>
+
+<h2 id="d0">〇 一页结论：6 条决策</h2>
+
+<p class="lede">一句话：题目 ID 是内容作者显式写在 <code>data.js</code> 里的 <code>s1-1-q03</code>；迁移靠每道题随身携带的 <code>legacyKey</code>，在首次载入时做一次纯内存重映射，最后单次落盘；对不上的记录进 <code>state.migration.orphans</code> 并可见，不静默丢弃。</p>
+
+<div class="dec"><div class="id">D1</div><div class="body"><b>主键形态：<code>&lt;skillId&gt;-q&lt;NN&gt;</code> 显式 ID</b><span>不用「技能 id + 题干指纹」作主键。理由：改错别字是内容维护常态，指纹一变历史记录就整题失联；显式 ID 可 grep、可在 diff 里 review、可人工核对。指纹只能当审计辅助。</span></div></div>
+<div class="dec"><div class="id">D2</div><div class="body"><b>旧键映射：题目对象上的 <code>legacyKey</code> 字段</b><span>170 道存量题逐条写明自己在 v5 的旧键（如 <code>s1-1-2</code>），运行时据此建 <code>legacyKey → id</code> 字典。映射与题目同处一个对象，加题/改题的人在同一个 diff 里就会带上它；不依赖新数组顺序，也不另立映射文件。</span></div></div>
+<div class="dec"><div class="id">D3</div><div class="body"><b>版本号：<code>STATE_VERSION = 6</code> 归 P0-5</b><span>解决 v5 提案（第 06 节写 6）与技术评估 Q6 的编号撞车：5 = 已上线的 v5 五项改进，6 = 本次主键迁移，7 起才是后续内容批次。</span></div></div>
+<div class="dec"><div class="id">D4</div><div class="body"><b>迁移时机：首启或导入时一次纯函数重映射，末尾单次写盘</b><span>由 <code>version &lt; 6</code> 门禁触发，禁止原地修改读入对象；迁移前尽力写单槽快照，迁移后只调用一次 <code>saveState()</code>。失败不清理旧数据，只进只读保护并提示导出。</span></div></div>
+<div class="dec"><div class="id">D5</div><div class="body"><b>对不上的记录：结果进孤儿区，草稿只留元数据，错题脱链保留</b><span>练习结果移入 <code>migration.orphans.results</code>（可见、可导出）；草稿直接丢弃但记录 key；错题本身已自带题干与参考答案，只把 <code>sourceId</code> 置空并保留 <code>legacySourceId</code>，不从错题本消失。</span></div></div>
+<div class="dec"><div class="id">D6</div><div class="body"><b>回滚：以「v6 补丁修复」为主，站点级回滚不作为常规手段</b><span>迁移前单槽快照 + 有界 v5 镜像（<code>state.legacy</code>）+ 用户导出文件三层。已用 v6 打开过的用户回退到 v5 会看到进度为 0，必须明确不支持。</span></div></div>
+
+<div class="box warn">
+  <div class="t">三条不可协商的约束</div>
+  <ol>
+    <li><b>内容扩展与迁移必须同一提交、同一版本发布。</b>先发内容会让老记录挂到别的题；先发迁移则 <code>data.js</code> 还没有 <code>id</code> 可映射，迁移空转。</li>
+    <li><b>所有键的读写必须收敛到唯一解析函数。</b>发布后代码里不得再出现 <code>exerciseResults[`${skillId}-${idx}`]</code> 这类拼键（第 8.2 节列了现存的 5 个读取点）。</li>
+    <li><b>迁移只做重命名，不改任何数值。</b><code>xp.total</code>、<code>streak</code>、<code>studyDates</code>、<code>sr</code> 一律不动；这是「迁移前后数字一致」的根基。</li>
+  </ol>
+</div>
+
+<h2 id="d1">一 现状与证据（4b3d1af 实测）</h2>
+
+<div class="stats">
+  <div class="stat"><b>5</b>题型</div>
+  <div class="stat"><b>17</b>技能</div>
+  <div class="stat"><b>170</b>微练习（每技能 10 题）</div>
+  <div class="stat"><b>133</b>卡片（8 组）</div>
+  <div class="stat"><b>30</b>材料段</div>
+  <div class="stat"><b>14</b>手册章节</div>
+  <div class="stat"><b>12</b>周计划</div>
+</div>
+
+<p>下面每一行都是在当前 HEAD 上核对过的位置，不是从文档转抄的。旧提案里的行号基于 v4，已经对不上，以本表为准。</p>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:150px">位置</th><th>键 / 字段</th><th>现在的形态</th><th>题库一改会怎样</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">app.js:2243, 2251</td><td><code>exerciseResults</code> 主键</td><td class="mono">`${skillId}-${idx}` → s1-1-3</td><td>插入/删除一题，后续记录整体错位</td></tr>
+    <tr><td class="mono">app.js:1856-1858, 1877</td><td><code>exerciseDrafts</code> 主键</td><td class="mono">同上</td><td>草稿恢复到别的题上</td></tr>
+    <tr><td class="mono">app.js:2262</td><td><code>errors[].sourceId</code></td><td class="mono">练习题用同键；卡片用 card.id；词汇 <code>vocab-&lt;id&gt;</code>、材料 <code>material-&lt;id&gt;</code></td><td>错题指向错位、去重失效</td></tr>
+    <tr><td class="mono">app.js:2267-2276</td><td><code>reviewNotes[].key</code></td><td class="mono">练习同键；材料/模考为合成键</td><td>复盘与题脱钩</td></tr>
+    <tr><td class="mono">app.js:944-946</td><td><code>gamification.xp.events</code> 键</td><td class="mono">`date|action|id|nth`，练习/复盘的第 3 段是题键</td><td>同题重复发 XP，total 虚高</td></tr>
+    <tr><td class="mono">app.js:930-942</td><td><code>activity[].id</code></td><td class="mono">同上，仅保留今天与昨天</td><td>今日节点计数失真</td></tr>
+    <tr><td class="mono">app.js:849-857</td><td><code>countSkillDone</code></td><td class="mono">按 <code>${sid}-${idx}</code> 读取</td><td>已掌握数虚高或归零</td></tr>
+    <tr><td class="mono">app.js:1114-1123</td><td><code>getTodaySkillDone</code></td><td class="mono">同上</td><td>首页「今日 3 题」判定失真</td></tr>
+    <tr><td class="mono">app.js:2881-2891</td><td><code>getTypeMastery</code></td><td class="mono">同上</td><td>雷达图失真</td></tr>
+    <tr><td class="mono">app.js:3345-3348</td><td>数据体检的孤儿判定</td><td class="mono">用 <code>key.replace(/-\d+$/,'')</code> 反推技能</td><td>v6 新键不含结尾纯数字，会把全部记录误判为孤儿，<b>必须改</b></td></tr>
+    <tr><td class="mono">data.js:1 起</td><td>170 条题目对象</td><td class="mono">只有 <code>{q, ref}</code> 两个键</td><td>没有可用的稳定标识</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="box">
+  <div class="t">结论</div>
+  练习相关的键有 6 类、读取点 5 处、体检判定 1 处；卡片 <code>card.id</code> 实测 133/133 全局唯一、材料 <code>mt1..mt30</code> 稳定，所以卡片与材料不进入本次重映射。要点字段与字数上限在现有数据里几乎不存在：170 条参考答案里只有 <b>27</b> 条能用 ①② 切出要点，题干里写「不超过 N 字」的只有 <b>2</b> 条（含任意「N 字」表述的 17 条）。这决定了第 3 节的字段必须是「可缺省 + 有回退」。
+</div>
+
+<h2 id="d2">二 稳定题目 ID 方案</h2>
+
+<h3>2.1 形态与语法</h3>
+<p>ID 由技能 id 与题号拼成：<code>&lt;skillId&gt;-q&lt;NN&gt;</code>，<code>NN</code> 为两位数字、按技能独立编号、从 <code>01</code> 起。例：<code>s1-1-q03</code> 读作「归纳概括题 → 定位关键句 → 3 号题」。</p>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:160px">规则</th><th>取值</th></tr></thead>
+  <tbody>
+    <tr><td>正则</td><td class="mono">^s[1-5]-\d-q\d{2}$</td></tr>
+    <tr><td>与旧键不冲突</td><td>旧键末段是纯数字（<code>s1-1-3</code>），新键末段以 <code>q</code> 开头，正则互不匹配</td></tr>
+    <tr><td>字符集</td><td>小写字母、数字、连字符；能通过现有 <code>safeKey</code> 清洗（<code>[^\w.-]</code> 不删任何字符）</td></tr>
+    <tr><td>长度</td><td>8–9 字符，按字符串排序即「技能 + 题号」</td></tr>
+    <tr><td>与展示编号的关系</td><td>展示编号 = 当前数组下标 + 1；重排只改展示号，不改 ID</td></tr>
+    <tr><td>与旧下标的算术关系</td><td>没有。旧下标 0 起，<code>qNN</code> 是作者编号 1 起，映射一律查表，不做 ±1 推算</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>2.2 编号生命周期</h3>
+<ul>
+  <li><b>新增</b>：取该技能现有最大编号 +1。不补空号——补空号等于让历史记录「复活」到新题上。</li>
+  <li><b>删除</b>：从 <code>exercises</code> 移除，ID 写入 <code>RETIRED_QUESTION_IDS</code>（可选字段，默认 <code>[]</code>），永久作废。该题的历史记录保留但不再计入任何分母。</li>
+  <li><b>修改题干/参考答案</b>：ID 不变，<code>revision</code> +1。改一个错别字不产生新题。</li>
+  <li><b>跨技能搬家</b>：视为「删除 + 新增」——新 ID，旧 ID 退役。历史留在旧 ID 上，成为孤儿，不静默改挂。</li>
+  <li><b>拆题</b>（一题拆成两题）：原 ID 留给其中一道（通常是保留原意的那道），另一道取新号。</li>
+</ul>
+
+<h3>2.3 旧键 → 新键的映射规则</h3>
+<ol>
+  <li><b>唯一来源</b>：每道 v5 存量题的 <code>legacyKey</code> 字段，值就是它在 4b3d1af 上的旧键字符串（如 <code>s1-1-2</code>），逐条从 v5 题库快照生成（附录 A）。</li>
+  <li><b>解析</b>：旧键必须匹配 <code>^s([1-5])-(\d)-(\d{1,2})$</code>；<code>idx</code> 是该技能 v5 数组的 0 起下标。</li>
+  <li><b>建表</b>：启动时一次性构建 <code>byLegacyKey</code> 与 <code>byId</code> 两个字典。映射不读数组顺序，所以同一批里既加题又调序也安全。</li>
+  <li><b>校验</b>：<code>legacyKey</code> 全局唯一；同一技能内覆盖 v5 的 <code>0..n-1</code> 且不重不漏；任何一条不满足，冒烟检查直接失败，不允许发布。</li>
+</ol>
+
+<p class="small">示例（s1-1 的 10 道题，旧下标 0 起、新题号 01 起，仅为对照，不是算术换算）：</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>旧键（legacyKey）</th><th>新 ID</th><th>旧键（legacyKey）</th><th>新 ID</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">s1-1-0</td><td class="mono">s1-1-q01</td><td class="mono">s1-1-5</td><td class="mono">s1-1-q06</td></tr>
+    <tr><td class="mono">s1-1-1</td><td class="mono">s1-1-q02</td><td class="mono">s1-1-6</td><td class="mono">s1-1-q07</td></tr>
+    <tr><td class="mono">s1-1-2</td><td class="mono">s1-1-q03</td><td class="mono">s1-1-7</td><td class="mono">s1-1-q08</td></tr>
+    <tr><td class="mono">s1-1-3</td><td class="mono">s1-1-q04</td><td class="mono">s1-1-8</td><td class="mono">s1-1-q09</td></tr>
+    <tr><td class="mono">s1-1-4</td><td class="mono">s1-1-q05</td><td class="mono">s1-1-9</td><td class="mono">s1-1-q10</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>2.4 为什么不用「题干指纹」作主键</h3>
+<p>v5 提案给的做法是 <code>sid:hash</code>（技能 id + 题干 FNV-1a 指纹）。它对「插题/调序」有效，但把身份绑在文本上，和这个项目的实际维护方式冲突：</p>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:230px">场景</th><th>显式 ID</th><th>题干指纹</th></tr></thead>
+  <tbody>
+    <tr><td>在某题前插入新题</td><td class="ok-t">记录不变</td><td class="ok-t">记录不变</td></tr>
+    <tr><td>改一个错别字 / 补一个标点</td><td class="ok-t">记录保留（revision +1）</td><td class="bad-t">该题全部记录失联</td></tr>
+    <tr><td>调整题干空格、换行</td><td class="ok-t">记录保留</td><td class="bad-t">全部失联</td></tr>
+    <tr><td>同一技能内两道同文题（复制改写时很常见）</td><td class="ok-t">两个独立 ID</td><td class="bad-t">指纹相同，记录被合并</td></tr>
+    <tr><td>在 <code>data.js</code> 的 diff 里可读性</td><td class="ok-t">一眼看懂</td><td class="bad-t">8 位十六进制，无法核对</td></tr>
+    <tr><td>内容维护成本</td><td class="mid">填一个自增号</td><td class="bad">每次改文本都要跑脚本重算</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="small">实测 170 条题干做 FNV-1a 后无碰撞，但这里的风险不是碰撞概率，而是<b>文本漂移</b>：P0-5 的目的就是让内容可以放心改，指纹方案反而把「改内容」变成「丢记录」。如确需审计「这道题 v5 时写的是什么」，可在 P1-12 内容批次给存量题补一个不可变的 <code>legacyFp</code>，本批不做。</p>
+
+<h3>2.5 本次不动的 ID</h3>
+<ul>
+  <li><b>卡片</b>：<code>card.id</code>（8 组共 133 张，实测全局唯一）→ SR 记录、错题 <code>source:'card'</code> 的 <code>sourceId</code> 全部不变。</li>
+  <li><b>材料</b>：<code>mt1..mt30</code>，以及合成引用 <code>material-&lt;id&gt;</code> 不变。</li>
+  <li><b>规范词训练</b>：合成引用 <code>vocab-&lt;cardId&gt;</code> 不变。</li>
+  <li><b>模考</b>：无持久 id（数组），保持不变。</li>
+  <li>迁移的旧键正则只匹配 <code>^s\d-\d-\d+$</code>，天然不会碰到上述带前缀的引用。</li>
+</ul>
+
+<h2 id="d3">三 data.js 需要新增的字段 schema</h2>
+
+<h3>3.1 题目对象（exercises[]）</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:110px">字段</th><th style="width:110px">类型</th><th style="width:120px">必填</th><th style="width:90px">默认值</th><th>说明与校验</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">id</td><td>string</td><td><span class="pill ok">必填</span></td><td>无</td><td>主键。<code>^s[1-5]-\d-q\d{2}$</code>，全局唯一；缺失即内容缺陷，冒烟检查拦截。</td></tr>
+    <tr><td class="mono">legacyKey</td><td>string</td><td><span class="pill mid">仅存量 170 条</span></td><td>无</td><td>v5 旧键，形如 <code>s1-1-2</code>，全局唯一。v6 新增题<b>不得</b>填写；填了等于伪造历史。</td></tr>
+    <tr><td class="mono">revision</td><td>number</td><td><span class="pill">可选</span></td><td class="mono">1</td><td>内容修订号。题干或参考答案发生实质变化时 +1；纯排版视为不实质，可不改。</td></tr>
+    <tr><td class="mono">limit</td><td>number | null</td><td><span class="pill">可选</span></td><td class="mono">null</td><td>本题字数上限（不含标点按现有 <code>countAnswerWords</code> 口径）。正整数，建议 50–1200。null 走 3.2 的回退链。</td></tr>
+    <tr><td class="mono">points</td><td>string[] | null</td><td><span class="pill">可选</span></td><td class="mono">null</td><td>结构化要点，元素为不含序号的要点文本，长度 ≥2 才生效。null 走 3.3 的回退链。</td></tr>
+    <tr><td class="mono">q / ref</td><td>string</td><td><span class="pill ok">保持</span></td><td>—</td><td>题干与参考答案，现有字段<b>不改名、不改语义</b>。</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>3.2 字数上限的解析顺序</h3>
+<pre><code>exercise.limit  →  skill.limit  →  WORD_LIMIT_BY_TYPE[typeId]  →  0</code></pre>
+<ul>
+  <li><code>skill.limit</code>：新增可选字段（number|null，默认 null），用于同一技能整组统一上限，免逐题重复。</li>
+  <li>题型默认值沿用代码中的 <code>WORD_LIMIT_BY_TYPE</code>（概括 200 / 分析 300 / 对策 400 / 应用文 500 / 作文 1000），不迁进 <code>data.js</code>。</li>
+  <li>结果为 0 时，界面只显示「字数 n」，不显示建议值（现状行为）。</li>
+  <li>只从题干里出现「不超过 N 字」的题目反推真实上限（当前仅 2 条），其余保持 null，<b>不臆造</b>。</li>
+</ul>
+
+<h3>3.3 要点的解析顺序</h3>
+<pre><code>exercise.points（数组）  →  getRefPoints(ref)（按 ①② 切分，当前命中 27/170）  →  []（不显示覆盖提示）</code></pre>
+<p>两者都为「提示」用途，不参与自评、不判对错；<code>points</code> 的内容补齐属于 P1-12 内容批次，P0-5 只负责把字段位留好并让缺省路径继续工作。</p>
+
+<h3>3.4 退役题清单（可选）</h3>
+<p><code>RETIRED_QUESTION_IDS: string[]</code>，默认 <code>[]</code>。删题时把 ID 记进来，作用是：防止编号被复用、让数据体检能区分「这题已下线」与「数据异常」。冒烟检查断言它与所有现存 <code>id</code> 无交集。</p>
+
+<h3>3.5 内容作者规则（写题 checklist）</h3>
+<ol>
+  <li>新题：<code>id</code> = 技能现有最大号 +1，两位补零；<b>不填</b> <code>legacyKey</code>。</li>
+  <li>存量题：<code>id</code> 一经发布<b>永不修改</b>，包括改题干、改答案、改顺序。</li>
+  <li>改题干/答案：<code>revision</code> +1，并在 PR 描述里写明改了哪几题。</li>
+  <li>删题：移出数组 + 记入 <code>RETIRED_QUESTION_IDS</code>，编号不再使用。</li>
+  <li>能写 <code>limit</code> 就写（题干带「不超过 N 字」的必写）；能拆 <code>points</code> 就拆（≥2 条才有效）。</li>
+  <li>任何情况下不要复制一道题的 <code>id</code> 去改题干——那会继承它的全部历史记录。</li>
+</ol>
+
+<h3>3.6 一个题目对象的前后对照（示意）</h3>
+<div class="grid2">
+<div>
+<p class="small">v5（现状，170/170 都是这两个键）</p>
+<pre><code>{
+  q: "……请逐条列出。",
+  ref: "①改造数量… ②覆盖人群… ③效果…"
+}</code></pre>
+</div>
+<div>
+<p class="small">v6（新增字段，q/ref 原样保留）</p>
+<pre><code>{
+  id: "s1-1-q01",
+  legacyKey: "s1-1-0",
+  revision: 1,
+  limit: null,
+  points: null,
+  q: "……请逐条列出。",
+  ref: "①改造数量… ②覆盖人群… ③效果…"
+}</code></pre>
+</div>
+</div>
+<p class="small">170 条各加 3–4 个短字段，约 +3 KB；<code>data.js</code> 仍是无构建的静态脚本。</p>
+
+<h2 id="d4">四 v5 → v6 迁移步骤</h2>
+
+<h3>4.1 版本常量与联动项</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:170px">常量 / 文件</th><th style="width:120px">旧值</th><th>新值</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">app.js:8 STATE_VERSION</td><td class="mono">5</td><td class="mono">6</td></tr>
+    <tr><td class="mono">app.js:9-10 APP_VERSION / APP_UPDATED_AT</td><td class="mono">2026.12.27</td><td>发布日同步</td></tr>
+    <tr><td class="mono">sw.js:1 CACHE_NAME</td><td class="mono">…-2026-12-27-v5-responsive-r1</td><td>含 <code>v6-id-migration</code> 段，避免旧缓存回放</td></tr>
+    <tr><td class="mono">备份 version</td><td>随 STATE_VERSION（<code>BACKUP_VERSION_NUMBER()</code>）</td><td>自动变 6；建议文件名追加 <code>-v6</code></td></tr>
+    <tr><td class="mono">README</td><td>版本说明</td><td>补一句「v6 起题目使用稳定 ID，旧备份可导入」</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>4.2 迁移管线（首启与导入共用一条）</h3>
+<ol>
+  <li><b>读原始状态</b>：<code>readJSON('sl_unified_state')</code>，保留 <code>raw</code> 引用直到快照写完。</li>
+  <li><b>门禁判断</b>：<code>raw.version &lt; 6</code> 才迁移；等于 6 直接跳过（幂等的第一道保险）。</li>
+  <li><b>生成迁移计划</b>：纯函数，只读 <code>raw</code> + 字典，产出「旧键 → 新键」清单与计数，不写任何对象。</li>
+  <li><b>尽力快照</b>：调用现有 <code>snapshot('pre-migrate')</code>（单槽，写 <code>sl_unified_snapshot</code>）；失败不阻断，但要在报告里记为 <code>snapshot:"failed"</code>。</li>
+  <li><b>执行重映射</b>：<b>新建</b> <code>exerciseResults</code> / <code>exerciseDrafts</code> / <code>errors</code> / <code>reviewNotes</code> / <code>activity</code> / <code>xp.events</code> 六个对象，不原地改 <code>raw</code> 的嵌套引用（快照与回滚都依赖 <code>raw</code> 完好）。</li>
+  <li><b>走现有清洗</b>：<code>sanitizeState</code> 照常跑（新键能通过 <code>safeKey</code>），末尾补 <code>sanitizeMigration</code> / <code>sanitizeLegacy</code>。</li>
+  <li><b>单次落盘</b>：迁移后只调用一次 <code>saveState()</code>。成功 → 写 <code>migration.snapshot</code> 结果并入 <code>meta.savedAt</code>；失败 → <code>enterStorageFault</code>，界面进入只读保护，提示立即导出。</li>
+  <li><b>渲染与告知</b>：一次性 toast「已升级题库主键，N 条记录已对齐」（N=0 不提示）；数据页展示「数据结构 v6 · 迁移于 …」。</li>
+</ol>
+<div class="box warn">
+  <div class="t">顺序上的一个硬点</div>
+  迁移必须在「首次写盘」之前完成，且迁移过程中不得触发 <code>saveState</code>。否则会出现「磁盘上还是旧键、内存里已是新键」的半迁移窗口：此时用户关掉页面，下次启动会按旧键再迁移一遍（结果相同，安全），但如果用户在这窗口里又答了一题，就会写出新旧混杂的一版，冲突规则只能在下次迁移时按时间戳取舍。实现上把迁移做成纯函数，就只剩「一次写」这一个失败点。
+</div>
+
+<h3>4.3 各集合怎么映射</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:150px">集合</th><th style="width:110px">字段</th><th>v6 处理</th><th style="width:200px">对不上时</th></tr></thead>
+  <tbody>
+    <tr><td><code>exerciseResults</code></td><td>对象键</td><td>旧键 → 新 ID</td><td>移入 <code>migration.orphans.results</code>，从主表移除</td></tr>
+    <tr><td><code>exerciseDrafts</code></td><td>对象键</td><td>旧键 → 新 ID</td><td>丢弃（草稿是暂存物，体积大）；只把 key 记入 <code>orphanKeys</code></td></tr>
+    <tr><td><code>errors[]</code></td><td><code>sourceId</code></td><td>仅当 <code>sourceId</code> 匹配旧键正则时改为新 ID；带 <code>vocab-</code>/<code>material-</code> 前缀或卡片 id 的不动</td><td><code>sourceId = ''</code>，补 <code>legacySourceId</code>；错题本体（题干/答案/参考答案）保留，不从错题本消失</td></tr>
+    <tr><td><code>reviewNotes[]</code></td><td><code>key</code></td><td>匹配旧键则改为新 ID；材料/模考的合成键不动；新增 <code>questionId</code> 冗余字段便于检索</td><td><code>questionId = null</code>，<code>key</code> 保留旧值（历史记录不篡改）</td></tr>
+    <tr><td><code>activity[]</code></td><td><code>id</code></td><td>匹配旧键则改为新 ID（只影响今天/昨天）</td><td>直接丢弃——台账只用于当天的「今日 3 题」判定，丢一条不影响连续与 XP</td></tr>
+    <tr><td><code>gamification.xp.events</code></td><td>键的第 3 段</td><td><code>date|exercise|s1-1-3|1</code> → <code>date|exercise|s1-1-q03|1</code>；<code>note</code> 动作同理</td><td>丢弃该事件（只影响幂等，<b>不影响 total</b>）</td></tr>
+    <tr><td><code>studyDates</code> / <code>dailyTime</code> / <code>mockExams</code> / <code>sr</code> / 卡片错题</td><td>—</td><td>完全不动</td><td>—</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="small"><code>xp.total</code>、<code>xp.daily</code>、<code>streak</code>、<code>studyDates</code> 在迁移中一律不改写：迁移只是重命名引用。摸底测试「迁移前后总数不变」正是靠这一条成立。</p>
+
+<h3>4.4 冲突与解析规则</h3>
+<ul>
+  <li>旧键解析必须<b>整串匹配</b> <code>^s\d-\d-\d{1,2}$</code>；<code>s1-1-q03</code> 末段非纯数字，不会被误判。</li>
+  <li>新旧键同时存在（例如用户先装 v6 答了一题，又导入了自己半年前的 v5 备份再做合并的场景）：保留 <code>timestamp</code> 较新的一条，另一条丢弃并计入 <code>conflict</code>；<code>timestamp</code> 缺失或为 0 视为最旧；时间戳相同保留新键。</li>
+  <li>草稿用 <code>updatedAt</code> 走同一规则。</li>
+  <li>错题<b>不做合并</b>：同一条旧 <code>sourceId</code> 下若有多条错题，全部改挂新 ID，保持各自的 <code>id</code>/<code>createdAt</code>。错题是内容，合并没有收益只有丢数据的风险。</li>
+  <li>同一 <code>legacyKey</code> 出现在两道题上、或两个 <code>legacyKey</code> 指向同一 <code>id</code>：属于内容错误，冒烟检查直接失败，不进入运行时。</li>
+</ul>
+
+<h3>4.5 孤儿分类（reason code）</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:130px">code</th><th>判定</th><th style="width:170px">例子</th><th style="width:150px">去向</th><th style="width:90px">计入掌握</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">unknown-skill</td><td>旧键的技能 id 不在 <code>SKILL_DATA</code></td><td class="mono">s9-9-1</td><td><code>orphans.results</code></td><td class="bad-t">否</td></tr>
+    <tr><td class="mono">idx-out-of-range</td><td>下标 ≥ v5 该技能题数</td><td class="mono">s1-1-23</td><td><code>orphans.results</code></td><td class="bad-t">否</td></tr>
+    <tr><td class="mono">unmapped</td><td>格式合法但字典里没有这个 <code>legacyKey</code></td><td class="mono">s3-2-9</td><td><code>orphans.results</code></td><td class="bad-t">否</td></tr>
+    <tr><td class="mono">retired</td><td>ID 在 <code>RETIRED_QUESTION_IDS</code>（题目已下线）</td><td class="mono">s2-3-q07</td><td>保留在主表，仅不参与分母</td><td class="bad-t">否</td></tr>
+    <tr><td class="mono">draft-orphan</td><td>草稿无法归属</td><td>同上三类</td><td>丢弃，key 进 <code>orphanKeys</code></td><td class="bad-t">否</td></tr>
+    <tr><td class="mono">error-orphan</td><td>错题 <code>sourceId</code> 无法映射</td><td>旧题已删</td><td>错题保留，<code>sourceId=''</code></td><td class="bad-t">否</td></tr>
+  </tbody>
+</table>
+</div>
+<p>上限：<code>orphanKeys</code> ≤ 200 条，超出只记数量；<code>orphans.results</code> ≤ 200 条，每条保留原始记录（含答案，最长 5000 字，沿用现有清洗上限）。孤儿不参与任何统计，但可在数据页导出，避免「东西凭空没了」的观感。</p>
+
+<h3>4.6 state 新增两个字段</h3>
+<div class="grid2">
+<div>
+<p class="small"><code>state.migration</code>（缺失 = 从未迁移）</p>
+<pre><code>{
+  from: 5, to: 6,
+  at: 1798397537000,
+  appVersion: "2026.12.28",
+  snapshot: "ok",          // ok|failed|skipped
+  results: {in:42, moved:40, conflict:1, orphan:1},
+  drafts:  {in:5,  moved:5,  conflict:0, orphan:0},
+  errors:  {in:9,  relinked:8, orphan:1},
+  notes:   {in:6,  remapped:5, orphan:1},
+  activity:{in:4,  remapped:3, dropped:1},
+  xpEvents:{in:12, remapped:10, merged:2},
+  orphanKeys: ["s3-2-9"],
+  legacyMirror: "results"  // none|results|results+drafts
+}</code></pre>
+</div>
+<div>
+<p class="small"><code>state.legacy</code>（回滚镜像，可清理）</p>
+<pre><code>{
+  version: 5,
+  keptAt: 1798397537000,
+  mirror: "results",
+  exerciseResults: {
+    "s1-1-3": { rate:2, answer:"…",
+                timestamp:1767…, skillId:"s1-1",
+                exIdx:3, durationSec:412,
+                wordCount:168, covered:2 }
+  },
+  exerciseDrafts: { /* 仅当 ≤50 份且体积允许 */ }
+}</code></pre>
+</div>
+</div>
+<ul>
+  <li>两个字段都要能被 <code>sanitizeState</code> 兜底：类型不符 → 置 null，绝不影响主数据。</li>
+  <li><code>migration</code> 只在真正跑过迁移时写入；全新安装用户保持 null（不制造「你也迁移过」的假象）。</li>
+  <li><code>legacy</code> 的写入门槛：新增体积 ≤ 512 KiB 码元，超过则先放弃草稿镜像、再放弃整体镜像（<code>mirror:"none"</code>）。</li>
+</ul>
+
+<h3>4.7 幂等与重入</h3>
+<ul>
+  <li><b>同一份磁盘状态迁移两次</b>：第一次跑完 <code>version=6</code>；第二次被门禁挡住。若第一次写盘失败，磁盘仍是 5，下次启动重跑，映射是纯函数，结果一致。</li>
+  <li><b>同一份 raw 连续 <code>sanitizeState</code> 两次</b>：键集合、记录数、计数都不变（验收第 6.2 节有断言）。</li>
+  <li><b>导入 v5 备份到 v6</b>：<code>incoming.version=5</code> → 走同一管线；沿用现有「覆盖」语义，不做合并（合并是 P1-3）。</li>
+  <li><b>导入 v6 备份到 v6</b>：直接跳过迁移，只做清洗。</li>
+  <li><b>导入 v4 备份</b>：先补 v2/v3/v4 字段，再迁移键；<code>migrateLegacyGamification</code> 在迁移之后按新键统计已掌握数，折算结果不变。</li>
+  <li><b>接近配额时</b>：允许先按现有 <code>pruneState</code> 裁掉最旧记录再迁移（裁剪只删条目、不改键结构），顺序不影响正确性；快照失败不阻断迁移。</li>
+</ul>
+
+<h3>4.8 用户可见的告知</h3>
+<ul>
+  <li>首启：一次性 toast「已升级题库主键，N 条练习记录已对齐」；N=0 时不出现。</li>
+  <li>数据页：一行「数据结构 v6 · 迁移于 2026-12-28」，与现有「版本 / 更新于」并列。</li>
+  <li>孤儿 &gt; 0：中性说明「有 N 条旧记录找不到对应题目，已保留在诊断区，可导出核对」，不写「数据丢失」「请重新开始」。</li>
+  <li>迁移写盘失败：沿用现有 <code>#storage-banner</code>「记录无法保存，请立即导出备份」，不新增第二套提示体系。</li>
+</ul>
+
+<h2 id="d5">五 兼容与回滚</h2>
+
+<h3>5.1 v5 备份 → v6</h3>
+<p>备份文件里 <code>state.version=5</code>，<code>importBackup</code> 现有的 <code>sanitizeState(incoming)</code> 会自动触发迁移；导入确认弹窗里的五项数字取自 <b>迁移后</b> 的状态，因此与文件内原始条数一致（除孤儿）。这是最常用、也最需要真机验证的一条路径。</p>
+
+<h3>5.2 后向不兼容：v6 备份不能在 v5 导入</h3>
+<div class="box bad">
+  <div class="t">必须写进发布说明</div>
+  v5 的 <code>countSkillDone</code> 仍按 <code>${sid}-${idx}</code> 取值，读到新键会全部落空：界面显示「一题都没掌握」，草稿也找不到。更糟的是用户若在 v5 里继续答题，会写出旧键，回到 v6 后新旧并存，只能按时间戳冲突规则取舍。<b>结论：不支持降级导入；备份文件名追加 <code>-v6</code>，发布说明写明「本版备份请勿在旧版导入」。</b>
+</div>
+
+<h3>5.3 回滚三档</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:110px">档位</th><th>做法</th><th style="width:180px">前提</th><th style="width:200px">代价</th></tr></thead>
+  <tbody>
+    <tr><td><b>用户级</b></td><td>导入迁移前导出的 JSON（v5 或 v6 均可）</td><td>用户手上有备份</td><td>丢失备份之后的进度；需要用户操作</td></tr>
+    <tr><td><b>代码级</b></td><td>发布 v6.0.1 补丁，从 <code>state.legacy</code> 还原旧键并清空 <code>migration</code></td><td><code>legacyMirror ≠ none</code> 且未被裁剪</td><td>只在发现问题的那一版可用；镜像有上限</td></tr>
+    <tr><td><b>站点级</b></td><td>回退到 v5 的 tag/commit</td><td>仅对<b>尚未打开过 v6</b> 的用户安全</td><td>已迁移用户会看到空进度，必须同时要求导入备份；<b>不作为常规手段</b></td></tr>
+  </tbody>
+</table>
+</div>
+<p>之所以把「代码级」放在中间：这是纯静态站点，没有服务端灰度，站点回滚会同时把新用户带回旧代码；而 <code>state.legacy</code> + 一次补丁可以在不动数据文件的前提下把键还原回去。</p>
+
+<h3>5.4 迁移前快照与镜像的边界</h3>
+<ul>
+  <li><b>快照</b>：复用 <code>sl_unified_snapshot</code> 单槽，内容为迁移前的 <code>{at, state, sr}</code>。这是唯一能完整还原迁移前形态的东西，但 v5 代码不认识这个键，所以它主要服务于「v6 内人工排查」，不是自动回滚。</li>
+  <li><b>镜像</b>：<code>state.legacy</code> 只镜像<b>练习结果</b>（170 条量级，体积可控），草稿仅在 ≤50 份且总体积允许时镜像。理由：草稿是 5000 字级别的暂存物，镜像它会把配额吃光，反而让迁移本身写不进去。</li>
+  <li><b>清理</b>：以下任一条件触发即删——升到 <code>STATE_VERSION 7</code> 时的首次稳态保存；<code>pruneState</code> 需要腾空间（优先级最高，排在「已掌握错题」之前）；设置页提供「清理 v5 兼容副本」手动项。</li>
+</ul>
+
+<h3>5.5 发布顺序（为什么必须同一批）</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:200px">顺序</th><th>结果</th><th style="width:90px">判定</th></tr></thead>
+  <tbody>
+    <tr><td>data.js 加 ID + 代码改读写 + 迁移，同一提交</td><td>老记录按 <code>legacyKey</code> 精确对齐；新题无 <code>legacyKey</code>，不会被老记录污染</td><td class="ok-t">唯一正确</td></tr>
+    <tr><td>先发内容（加 id 或调序），后发迁移</td><td>旧键按下标读到的是新题，掌握数虚高、错题指错题；后发的迁移只能按<b>当时</b>的 <code>legacyKey</code> 再映射，早被污染的记录无法还原</td><td class="bad-t">禁止</td></tr>
+    <tr><td>先发迁移，后发内容</td><td><code>data.js</code> 还没有 <code>id</code>，字典为空，全部记录进孤儿区</td><td class="bad-t">禁止</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="d6">六 验收清单</h2>
+
+<h3>6.1 静态检查（进 <code>smoke-test.js</code>，零依赖）</h3>
+<ol>
+  <li>170 条题目对象<b>全部</b>有 <code>id</code>，且匹配 <code>^s[1-5]-\d-q\d{2}$</code>。</li>
+  <li><code>id</code> 全局唯一；<code>legacyKey</code> 全局唯一。</li>
+  <li>存量题的 <code>legacyKey</code> 恰好 170 条，且每个技能内覆盖 v5 的 <code>0..9</code>，不重不漏（对照附录 A 的冻结清单）。</li>
+  <li><code>legacyKey</code> 与任何现存 <code>id</code> 无交集；<code>RETIRED_QUESTION_IDS</code> 与现存 <code>id</code> 无交集。</li>
+  <li><code>app.js</code> 中不再出现按下标拼键读取结果的写法（黑名单正则：<code>exerciseResults\[\`\$\{[^}]*\}-\$\{[^}]*idx</code> 之类）。</li>
+  <li><code>STATE_VERSION === 6</code>；README/备份版本号与之一致；<code>sw.js</code> 的 <code>CACHE_NAME</code> 已更新。</li>
+</ol>
+
+<h3>6.2 逻辑检查（vm + 最小 DOM 壳，零依赖）</h3>
+<ol>
+  <li>造一份含 <code>s1-1-3</code> 的 v5 状态 → 迁移后键为 <code>s1-1-q04</code>（按 2.3 对照表），<code>counts.results.moved===1</code>。</li>
+  <li>同一份状态连续清洗两次：键集合、各集合条数、<code>completedExerciseCount()</code> 均不变。</li>
+  <li>新旧键同时存在且时间戳不同：保留较新者，<code>conflict===1</code>。</li>
+  <li><code>s9-9-1</code> → 进 <code>orphans.results</code>，且不出现在主表。</li>
+  <li><code>s1-1-99</code> → 同上，reason 为 <code>idx-out-of-range</code>。</li>
+  <li><code>errors[].sourceId</code> 为练习旧键时改挂新 ID；为 <code>v1</code> / <code>vocab-v1</code> / <code>material-mt3</code> 时不变。</li>
+  <li><code>xp.events</code> 里 <code>exercise</code> 与 <code>note</code> 的题键同步重映射，<code>xp.total</code> 迁移前后完全相等。</li>
+  <li>在 <code>s1-1</code> 第 2 题前插入一道新题：原 10 条记录仍指向原题，<code>countSkillDone('s1-1')</code> 与插入前相等。</li>
+  <li>删除一道已掌握题：<code>completedExerciseCount()</code> 减 1，记录仍在（<code>retired</code>），不产生孤儿噪声。</li>
+</ol>
+
+<h3>6.3 数字对账（迁移前后逐项比对）</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th>指标</th><th>取值方式</th><th style="width:170px">允许差异</th></tr></thead>
+  <tbody>
+    <tr><td>学习天数</td><td><code>studyDates.length</code></td><td>0</td></tr>
+    <tr><td>练习记录</td><td><code>Object.keys(exerciseResults).length</code></td><td>0（迁移后应等于 迁移前 − 孤儿）</td></tr>
+    <tr><td>已掌握</td><td><code>completedExerciseCount()</code></td><td>0</td></tr>
+    <tr><td>草稿</td><td><code>Object.keys(exerciseDrafts).length</code></td><td>0；孤儿草稿除外</td></tr>
+    <tr><td>未清除错题</td><td><code>errors.filter(!cleared).length</code></td><td>0</td></tr>
+    <tr><td>复盘</td><td><code>reviewNotes.length</code></td><td>0</td></tr>
+    <tr><td>卡片复习</td><td><code>SR.getReviewedCount()</code></td><td>0</td></tr>
+    <tr><td>模考</td><td><code>mockExams.length</code></td><td>0</td></tr>
+    <tr><td>XP 总量 / 连续天数</td><td><code>xp.total</code> / <code>streak.current</code></td><td>0</td></tr>
+    <tr><td>体积</td><td><code>JSON.stringify(state).length</code></td><td>≤ +5%（不含 <code>state.legacy</code>）</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>6.4 必须人工/真机验证</h3>
+<ol>
+  <li>用<b>真实脱敏备份</b>（至少三份：空记录、中等记录、接近配额）各跑一遍，人工读迁移报告。</li>
+  <li><code>file://</code> 双击打开首启迁移；GitHub Pages（HTTPS）各一次。</li>
+  <li>禁用存储 / 隐私模式下打开：确认不崩溃、提示正确、不出现「已保存」假象。</li>
+  <li>迁移完成后刷新、切页、答一题、看数据页、看错题本，数字不跳变。</li>
+  <li>两个标签页同时打开，先迁移的那边写盘后，另一边收到 storage 事件提示刷新。</li>
+</ol>
+<p class="small">唯一不可自动化的一条：迁移后随机抽 3 条历史记录，手工比对「记录里的答案」与「它现在挂的那道题」是否同一道。抽检结果记在发布 PR 里。</p>
+
+<h2 id="d7">七 主要风险与残余决策</h2>
+
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:180px">风险</th><th style="width:200px">触发条件</th><th>影响</th><th>缓解</th></tr></thead>
+  <tbody>
+    <tr><td>漏改读取点</td><td>某处仍按 <code>skillId-idx</code> 拼键</td><td>掌握数、今日任务恒为 0 或虚高，且不易察觉</td><td>键解析收敛到唯一函数；6.1 第 5 条黑名单；6.2 第 8 条断言</td></tr>
+    <tr><td><code>legacyKey</code> 漏填/填错</td><td>170 条手工字段</td><td>记录挂到别的题上，比迁移前更糟</td><td>附录 A 用脚本从 v5 快照生成；静态覆盖检查；人工抽 10 条比对题干首句</td></tr>
+    <tr><td>内容与迁移拆批</td><td>排期拆成两个版本</td><td>老用户全量错位，且不可逆</td><td>同 PR 发布；发布检查要求 <code>STATE_VERSION===6</code> 且全题有 <code>id</code>、存量题有 <code>legacyKey</code></td></tr>
+    <tr><td>迁移写盘失败</td><td>配额打满、隐私模式</td><td>界面已新键、磁盘仍旧键</td><td>纯函数 + 单次写；失败进只读保护并提示导出；下次启动自动重跑</td></tr>
+    <tr><td>快照/镜像挤爆配额</td><td>用户数据接近 2.5 MiB</td><td>迁移本身写不进去</td><td>镜像 ≤512 KiB、草稿镜像可放弃、必要时先裁剪；快照失败不阻断</td></tr>
+    <tr><td>降级到 v5</td><td>站点回滚或用户本地缓存旧版</td><td>进度显示为 0，继续答会写旧键</td><td>明确不支持；<code>v6.0.1</code> 提供从 <code>state.legacy</code> 还原的入口；发布说明写清楚</td></tr>
+    <tr><td>XP 重复发放</td><td><code>xp.events</code> 残留旧 id</td><td>同题重复得 XP，total 虚高</td><td>同步重映射；6.2 第 7 条断言 total 不变</td></tr>
+    <tr><td>题干改写导致语义漂移</td><td>同一 ID 下换了题</td><td>用户觉得「这题我没做过」</td><td><code>revision</code> 纪律；数据体检列出修订题；不当作新题处理</td></tr>
+    <tr><td>ID 复用</td><td>删题后补空号</td><td>新题继承旧题全部历史</td><td>编号只增；<code>RETIRED_QUESTION_IDS</code>；冒烟交集检查</td></tr>
+    <tr><td>多标签页并发</td><td>两个页面同时首启迁移</td><td>后写覆盖前写（结果相同）或交错写</td><td>版本门禁使迁移只发生一次；沿用现有 storage 事件提示刷新</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>仍需拍板的 4 件小事（都不阻塞 P0-5 开工）</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:60px">#</th><th>问题</th><th style="width:320px">建议</th><th style="width:120px">谁定</th></tr></thead>
+  <tbody>
+    <tr><td>Q1</td><td><code>limit</code> / <code>points</code> 这轮补不补内容</td><td>不补。字段先留位，缺省走回退链；补齐归 P1-12，不拖 P0-5</td><td>产品 + 内容</td></tr>
+    <tr><td>Q2</td><td><code>RETIRED_QUESTION_IDS</code> 是否启用</td><td>启用（一行数组，成本≈0，收益是防复用 + 体检可解释）</td><td>架构（默认启用）</td></tr>
+    <tr><td>Q3</td><td>草稿是否进 <code>state.legacy</code> 镜像</td><td>仅在 ≤50 份且体积允许时镜像，否则只镜像练习结果</td><td>架构（默认按建议）</td></tr>
+    <tr><td>Q4</td><td>备份文件名是否带版本</td><td>带。形如 <code>申论修炼台备份-2026-12-28-v6.json</code>，减少误导入</td><td>产品（文案）</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="d8">八 实现边界（交给全栈工程师）</h2>
+
+<h3>8.1 文件改动清单</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:150px">文件</th><th>改什么</th><th style="width:110px">规模</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">data.js</td><td>170 条题加 <code>id</code> / <code>legacyKey</code>（脚本生成 + 人工抽查）；可选 <code>revision</code> / <code>limit</code> / <code>points</code>；<code>RETIRED_QUESTION_IDS</code></td><td>内容为主</td></tr>
+    <tr><td class="mono">app.js</td><td>版本常量、题目索引、键解析收敛、迁移函数、清洗扩展、体检孤儿判定、快照时机、导入摘要口径</td><td>约 150–200 行</td></tr>
+    <tr><td class="mono">smoke-test.js</td><td>6.1 的 6 条静态规则</td><td>约 40 行</td></tr>
+    <tr><td class="mono">sw.js</td><td><code>CACHE_NAME</code></td><td>1 行</td></tr>
+    <tr><td class="mono">README.md</td><td>版本与迁移说明</td><td>几行</td></tr>
+    <tr><td class="mono">index.html / styles.css</td><td><b>不动</b>（数据页文案复用现有结构）</td><td>—</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>8.2 必须改的读写点（按当前行号）</h3>
+<div class="scroll">
+<table>
+  <thead><tr><th style="width:190px">位置</th><th>现状</th><th>v6 改法</th></tr></thead>
+  <tbody>
+    <tr><td class="mono">app.js:445-465 migrateState</td><td>按版本补字段，最后直接置 6</td><td>新增 <code>version &lt; 6</code> 台阶，调用键迁移；保持「新建对象、不改 raw」</td></tr>
+    <tr><td class="mono">app.js:618-724 sanitizeState</td><td>清洗各集合</td><td>末尾补 <code>sanitizeMigration</code> / <code>sanitizeLegacy</code>，默认 null</td></tr>
+    <tr><td class="mono">app.js:849-857 countSkillDone</td><td>遍历下标读结果</td><td>遍历该技能题目，按 <code>ex.id</code> 取结果</td></tr>
+    <tr><td class="mono">app.js:1114-1123 getTodaySkillDone</td><td>同上</td><td>同上</td></tr>
+    <tr><td class="mono">app.js:1856-1858 getExerciseKey</td><td>返回 <code>${sid}-${idx}</code></td><td>返回当前题 <code>id</code>（唯一解析入口）</td></tr>
+    <tr><td class="mono">app.js:1877, 1884, 1902</td><td>草稿增删</td><td>键来源于上面的唯一入口，逻辑不变</td></tr>
+    <tr><td class="mono">app.js:1989, 2053</td><td>技能列表 / 题目列表状态</td><td>按 <code>ex.id</code> 查</td></tr>
+    <tr><td class="mono">app.js:2243-2265 selfRate</td><td>写结果、加错题、发 XP、记台账</td><td>键改为 <code>id</code>；写入时补 <code>revision</code>（取题目当前值）</td></tr>
+    <tr><td class="mono">app.js:2267-2276 pendingReviewNote</td><td><code>key</code> 为旧键</td><td>为 <code>id</code>；<code>exIdx</code> 仅留作诊断</td></tr>
+    <tr><td class="mono">app.js:2630-2642 addError</td><td>按 <code>sourceId</code> 去重</td><td>不用改；调用方传新 ID</td></tr>
+    <tr><td class="mono">app.js:2881-2891 getTypeMastery</td><td>遍历下标</td><td>按 <code>id</code></td></tr>
+    <tr><td class="mono">app.js:3345-3348 体检孤儿判定</td><td><code>-\d+$</code> 剥离后缀</td><td>改为 <code>byId</code> 字典判定；孤儿 = 不在字典且不是 retired</td></tr>
+    <tr><td class="mono">app.js:2162 getWordLimit</td><td>只按题型</td><td>题级 → 技能级 → 题型默认</td></tr>
+    <tr><td class="mono">app.js:2178-2184 getRefPoints</td><td>只按 ①② 切</td><td>优先用 <code>ex.points</code></td></tr>
+    <tr><td class="mono">app.js:3227-3236 备份</td><td>version 随常量</td><td>不变；文件名建议带 <code>-v6</code></td></tr>
+    <tr><td class="mono">app.js:3289-3296 导入摘要</td><td>练习条数</td><td>练习条数 + 孤儿条数分开显示</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>8.3 新增函数的职责（命名可调整，职责不可拆）</h3>
+<ul>
+  <li><code>buildQuestionIndex()</code>：启动时构建 <code>byId</code> / <code>byLegacyKey</code> / <code>retired</code> 三个字典；纯内存，无 IO。</li>
+  <li><code>resolveExerciseId(skill, idx)</code>：唯一键解析入口；缺 <code>id</code> 时返回带 <code>x-</code> 前缀的临时键并记一条数据缺陷，绝不落成可被误认的历史键。</li>
+  <li><code>findExerciseById(id)</code>：反查「题型 / 技能 / 题目 / 当前下标」，供错题、复盘与统计使用。</li>
+  <li><code>migrateExerciseKeys(rawState)</code>：纯函数，返回 <code>{ state, report }</code>；不读不写 localStorage。</li>
+  <li><code>sanitizeMigration(v)</code> / <code>sanitizeLegacy(v)</code>：类型兜底与上限控制。</li>
+  <li><code>legacyRestore()</code>（可延后到 v6.0.1）：仅从 <code>state.legacy</code> 还原旧键，供代码级回滚使用。</li>
+</ul>
+
+<h3>8.4 本批明确不做</h3>
+<ul>
+  <li>不合并 <code>sl_unified_state</code> 与 <code>sl_unified_sr</code>（技术评估提到的演进方向，记为 v7）。</li>
+  <li>不改卡片、材料、模考的 ID 体系。</li>
+  <li>不做逐次作答历史（同一题多次练习仍只保留最后一次）。</li>
+  <li>不做 P1-3 的合并导入、不做 P1-12 的内容补全。</li>
+  <li>不做迁移向导页、不做「查看旧记录」的新视图；孤儿只出现在诊断区与导出文件里。</li>
+</ul>
+
+<h2 id="appendix">附录 A：170 条 <code>legacyKey</code> 的生成方式</h2>
+<ol>
+  <li>以 <code>4b3d1af</code>（或 v5.0 发布 tag）的 <code>data.js</code> 为唯一快照，按 <code>type → skill → exercises</code> 遍历，产出 <code>[skillId, idx, 题干首 20 字]</code> 清单，共 170 行。</li>
+  <li>按原顺序给每道题分配 <code>id</code>（<code>q01…q10</code>），同时写入 <code>legacyKey = skillId + '-' + idx</code>。</li>
+  <li>生成后<b>不</b>把顺序写入仓库，只写回每道题的两个字段；随后用「题干首 20 字」逐条核对，确认没有错行。</li>
+  <li>人工抽查 10 条（每种题型 2 条），在原 v5 题库里定位同一题干与参考答案。</li>
+  <li>把这份清单的校验和（或行数 + 每技能题数）写进冒烟检查，防止将来有人整段复制粘贴时串行。</li>
+</ol>
+
+<h2>附录 B：依据与参考</h2>
+<ul>
+  <li>《申论修炼台 · v5 改进提案》P0-5（练习记录「技能-下标」主键）、第 06 节本地存储字段、第 07 节验收标准。</li>
+  <li>《v5 五项改进（R1–R5）技术评估》R2 存储可靠性、Q6 版本号归属、§10 可自动化验收清单。</li>
+  <li>《多邻国式设计借鉴方案》第 07 节排期与「P0-5 是内容扩展前置条件」的约束、迁移丢数风险条目。</li>
+  <li>仓库基线：<code>main@4b3d1af</code>，<code>app.js</code> / <code>data.js</code> / <code>smoke-test.js</code> / <code>sw.js</code> 逐一核对（数字见第一节）。</li>
+</ul>
+
+<div class="box">
+  <div class="t">生效条件</div>
+  本文被实现方接受后，即作为 P0-5 的唯一口径。任何偏离（改 ID 形态、改映射来源、拆批发布）都必须在 PR 描述里写明原因，并同步更新本文，避免代码与契约两张皮。
+</div>
+
+<div class="foot">
+  P0-5 迁移契约 v1.0 · 基线 main@4b3d1af · 本文为只读契约产物：未修改 data.js / app.js / index.html / styles.css，未提交任何代码。
+</div>
+
+</div>
+</body>
+</html>
