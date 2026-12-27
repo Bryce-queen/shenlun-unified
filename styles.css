@@ -744,3 +744,18 @@ body.theme-dark .modal-overlay { background: rgba(0, 0, 0, .58); }
 button:focus-visible, .toggle:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
   outline: 2px solid var(--primary); outline-offset: 2px;
 }
+
+/* ============ v5 存储保护横幅（R2） ============ */
+.storage-banner {
+  position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+  z-index: 310; width: calc(100% - 24px); max-width: 456px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; border-radius: 8px;
+  background: var(--card); color: var(--text);
+  border: 1px solid var(--line-strong); box-shadow: var(--shadow);
+  font-size: 13px; line-height: 1.45;
+}
+.storage-banner.hidden { display: none; }
+.storage-banner span { flex: 1; }
+.storage-banner.fault { border-left: 3px solid var(--danger); }
+.storage-banner.multitab { border-left: 3px solid var(--accent); }

@@ -4,7 +4,8 @@
    ============================================================ */
 
 const STORE_KEY = 'sl_unified_state';
-const STATE_VERSION = 4;
+const SNAPSHOT_KEY = 'sl_unified_snapshot';
+const STATE_VERSION = 5;       // 5 = v5 五项改进批次；6 预留给题库主键迁移
 const APP_VERSION = '2026.12.27';
 const APP_UPDATED_AT = '2026-12-27';
 const BACKUP_REMINDER_DAYS = 7;
@@ -15,6 +16,28 @@ const EX_TIME_SHORT = 5 * 60;         // 大作文审题练习限时（秒）
 const DAILY_GOAL_EXERCISES = 3;       // 每日目标：掌握练习题数
 const DAILY_GOAL_CARDS = 10;          // 每日目标：复习卡片数
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+
+/* v5 数据层契约（R2 + 台账 + XP 内核，UI 由 R3/R4/R5 接入） */
+const STORAGE_LIMIT = {
+  pruneAt: 2621440,      // 2.5 MiB 码元；localStorage 配额按 UTF-16 码元计
+  pruneTo: 1572864,      // 裁剪目标 1.5 MiB 码元
+  hardAt: 4718592        // 4.5 MiB 码元，超过视为不可写
+};
+const ACTIVITY_KEEP_DAYS = 2;         // 行为台账只保留今天与昨天
+const ACTIVITY_MAX_ITEMS = 500;
+const STREAK_LINE = 30;               // 打卡线固定 30 XP，与档位无关
+const XP_TIERS = { light: 30, standard: 60, sprint: 100 };
+const XP_ACTIONS = {
+  card: { first: 2, repeat: 1, max: 3 },       // 复习 1 张卡
+  exercise: { first: 10, repeat: 3, max: 2 },  // 微练习 1 题
+  error: { first: 8, repeat: 0, max: 1 },      // 错题重做 1 道
+  material: { first: 6, repeat: 0, max: 1 },   // 材料阅读 1 段
+  vocab: { first: 4, repeat: 0, max: 1 },      // 规范词 1 条
+  mock: { first: 60, repeat: 0, max: 1 },      // 模考交卷
+  note: { first: 2, repeat: 0, max: 3 }        // 保存 1 次复盘
+};
+const OUTPUT_XP_ACTIONS = ['exercise', 'error', 'essay', 'mock'];
+const WORD_LIMIT_BY_TYPE = { summarize: 200, analysis: 300, countermeasure: 400, practical: 500, essay: 1000 };
 
 /* ============================================================
    基础工具
@@ -112,15 +135,228 @@ function readJSON(key, fallback){
     return raw ? JSON.parse(raw) : fallback;
   }catch(e){ return fallback; }
 }
+
+/* 写入失败分两类：配额满（可裁剪重试）与其他（只读/隐私模式） */
+function classifyWriteError(error){
+  const name = error && error.name ? String(error.name) : '';
+  const code = error && error.code;
+  if(name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || code === 22 || code === 1014) return 'quota';
+  return 'write';
+}
 function writeJSON(key, value){
-  if(!storageOk) return false;
+  if(!storageOk) return {ok:false, err:'unavailable', chars:0};
+  let raw = '';
   try{
-    localStorage.setItem(key, JSON.stringify(value));
-    return true;
+    raw = JSON.stringify(value);
   }catch(e){
-    toast('保存失败：浏览器存储不可用或空间已满', 'error');
-    return false;
+    return {ok:false, err:'serialize', chars:0};
   }
+  try{
+    localStorage.setItem(key, raw);
+    return {ok:true, err:'', chars:raw.length};
+  }catch(e){
+    return {ok:false, err:classifyWriteError(e), chars:raw.length};
+  }
+}
+
+/* 体积统一用 JSON.stringify(...).length（UTF-16 码元），与 localStorage 配额同单位 */
+function measureState(){
+  let raw = '';
+  let stateChars = 0;
+  try{
+    raw = JSON.stringify(state);
+    stateChars = raw.length;
+  }catch(e){ stateChars = 0; }
+  let srChars = 0;
+  try{ srChars = JSON.stringify(SR.load()).length; }catch(e){ srChars = 0; }
+  let bytes = stateChars;
+  try{ bytes = new Blob([raw]).size; }catch(e){ bytes = stateChars; }
+  return {
+    stateChars,
+    srChars,
+    totalChars: stateChars + srChars,
+    bytes,
+    pruneAt: STORAGE_LIMIT.pruneAt,
+    hardAt: STORAGE_LIMIT.hardAt
+  };
+}
+
+/* 裁剪顺序：已掌握错题 → 最旧草稿 → 最旧复盘 → 最旧练习记录 → SR 孤儿 → 超长答案截断
+   不动 studyDates、XP 汇总与未掌握错题 */
+function pruneState(targetChars){
+  const target = Math.max(1024, safeNumber(targetChars, STORAGE_LIMIT.pruneTo));
+  const report = {
+    before: measureState().totalChars,
+    after: 0,
+    removedErrors: 0,
+    removedDrafts: 0,
+    removedNotes: 0,
+    removedResults: 0,
+    removedSr: 0,
+    truncated: 0
+  };
+  const over = ()=>measureState().totalChars > target;
+  if(report.before <= target){
+    report.after = report.before;
+    return report;
+  }
+
+  const keptErrors = state.errors.filter(error=>!error.cleared);
+  report.removedErrors = state.errors.length - keptErrors.length;
+  state.errors = keptErrors;
+
+  if(over()){
+    const draftKeys = Object.keys(state.exerciseDrafts)
+      .sort((a,b)=>safeNumber(state.exerciseDrafts[a].updatedAt) - safeNumber(state.exerciseDrafts[b].updatedAt));
+    const dropCount = Math.max(0, draftKeys.length - 50);
+    draftKeys.slice(0, dropCount).forEach(key=>delete state.exerciseDrafts[key]);
+    report.removedDrafts = dropCount;
+  }
+
+  if(over() && state.reviewNotes.length > 200){
+    report.removedNotes = state.reviewNotes.length - 200;
+    state.reviewNotes = state.reviewNotes.slice(-200);
+  }
+
+  if(over()){
+    const candidates = Object.entries(state.exerciseResults)
+      .filter(([,result])=>safeNumber(result.rate) < 2)
+      .sort((a,b)=>safeNumber(a[1].timestamp) - safeNumber(b[1].timestamp));
+    let removable = Math.max(0, candidates.length - 300);
+    while(removable > 0 && over()){
+      const batch = Math.min(50, removable);
+      candidates.splice(0, batch).forEach(([key])=>{
+        delete state.exerciseResults[key];
+        report.removedResults++;
+      });
+      removable -= batch;
+    }
+  }
+
+  if(over()){
+    const records = SR.load();
+    const cardIds = new Set(getAllCards().map(card=>card.id));
+    let removed = 0;
+    Object.keys(records).forEach(id=>{
+      if(!cardIds.has(id)){ delete records[id]; removed++; }
+    });
+    if(removed){
+      SR.save(records);
+      report.removedSr = removed;
+    }
+  }
+
+  if(over()){
+    Object.values(state.exerciseResults).forEach(result=>{
+      if(typeof result.answer === 'string' && result.answer.length > 200){
+        result.answer = result.answer.slice(0, 200);
+        report.truncated++;
+      }
+    });
+    Object.values(state.exerciseDrafts).forEach(draft=>{
+      if(typeof draft.answer === 'string' && draft.answer.length > 200) draft.answer = draft.answer.slice(0, 200);
+    });
+    state.reviewNotes.forEach(note=>{
+      if(typeof note.note === 'string' && note.note.length > 200) note.note = note.note.slice(0, 200);
+    });
+  }
+
+  if(over()){
+    const candidates = Object.entries(state.exerciseResults)
+      .filter(([,result])=>safeNumber(result.rate) < 2)
+      .sort((a,b)=>safeNumber(a[1].timestamp) - safeNumber(b[1].timestamp));
+    while(candidates.length && over()){
+      candidates.splice(0, 20).forEach(([key])=>{
+        delete state.exerciseResults[key];
+        report.removedResults++;
+      });
+    }
+  }
+
+  report.after = measureState().totalChars;
+  const removedTotal = report.removedErrors + report.removedDrafts + report.removedNotes + report.removedResults + report.removedSr;
+  state.meta.prunedAt = Date.now();
+  state.meta.prunedCount = safeNumber(state.meta.prunedCount) + removedTotal;
+  return report;
+}
+
+/* 单槽滚动快照：写新快照前先删旧槽；失败不阻断主流程 */
+function snapshot(reason){
+  if(!storageOk) return {ok:false, err:'unavailable', chars:0};
+  try{
+    const payload = {at:Date.now(), reason:safeString(reason, 40), state, sr:SR.load()};
+    const raw = JSON.stringify(payload);
+    if(raw.length > STORAGE_LIMIT.hardAt) return {ok:false, err:'too-large', chars:raw.length};
+    try{ localStorage.removeItem(SNAPSHOT_KEY); }catch(e){}
+    const res = writeJSON(SNAPSHOT_KEY, payload);
+    if(res.ok) state.meta.snapshotAt = payload.at;
+    return res;
+  }catch(e){
+    return {ok:false, err:'write', chars:0};
+  }
+}
+function getSnapshotAt(){
+  try{
+    const data = readJSON(SNAPSHOT_KEY, null);
+    return isPlainObject(data) ? Math.max(0, safeNumber(data.at)) : 0;
+  }catch(e){ return 0; }
+}
+
+/* 存储故障态：阻断“假装已保存”，不阻断用户操作 */
+const storageFault = {active:false, reason:'', key:'', at:0, recovered:false};
+let lastFaultKey = '';
+let lastFaultAt = 0;
+let multiTabNotice = false;
+
+function toastFaultOnce(key, message){
+  const now = Date.now();
+  if(key === lastFaultKey && now - lastFaultAt < 10000) return;
+  lastFaultKey = key;
+  lastFaultAt = now;
+  toast(message, 'error', 4200);
+}
+function enterStorageFault(result, key){
+  const reason = result && result.err ? result.err : 'write';
+  if(!storageFault.active){
+    storageFault.active = true;
+    storageFault.at = Date.now();
+    storageFault.recovered = false;
+  }
+  storageFault.reason = reason;
+  storageFault.key = key || STORE_KEY;
+  renderStorageBanner();
+  toastFaultOnce(
+    'storage:' + reason,
+    reason === 'quota'
+      ? '本地存储空间已满，已进入只读保护，请立即导出备份'
+      : '保存失败：浏览器存储不可用，请立即导出备份'
+  );
+}
+function dismissStorageFault(){
+  storageFault.active = false;
+  storageFault.recovered = false;
+  renderStorageBanner();
+}
+function renderStorageBanner(){
+  const el = $('storage-banner');
+  if(!el) return;
+  if(storageFault.active){
+    el.className = 'storage-banner fault';
+    const lead = storageFault.recovered ? '已自动裁剪旧记录，仍在只读保护模式。' : '写入失败，记录可能无法保存。';
+    el.innerHTML = `<span>${lead}请立即导出备份。</span>
+      <button class="btn btn-primary btn-sm" data-action="export-backup">立即导出</button>
+      <button class="btn btn-outline btn-sm" data-action="dismiss-storage-fault">我知道了</button>`;
+    return;
+  }
+  if(multiTabNotice){
+    el.className = 'storage-banner multitab';
+    el.innerHTML = `<span>另一个标签页更新了记录，刷新以免覆盖。</span>
+      <button class="btn btn-primary btn-sm" data-action="reload-page">刷新</button>
+      <button class="btn btn-outline btn-sm" data-action="dismiss-multitab">忽略</button>`;
+    return;
+  }
+  el.className = 'storage-banner hidden';
+  el.innerHTML = '';
 }
 
 /* ============================================================
@@ -129,7 +365,11 @@ function writeJSON(key, value){
 const SR = {
   KEY: 'sl_unified_sr',
   load(){ const data = readJSON(this.KEY, {}); return isPlainObject(data) ? data : {}; },
-  save(data){ writeJSON(this.KEY, data); },
+  save(data){
+    const result = writeJSON(this.KEY, data);
+    if(!result.ok) enterStorageFault(result, this.KEY);
+    return result;
+  },
   blank(id){
     return {id, ease:2.5, interval:0, repetitions:0, nextReview:0, lastReview:null, totalReviews:0, correctCount:0};
   },
@@ -211,6 +451,8 @@ function migrateState(input){
     // v4 起视觉改版为学院纸张风，老用户默认切到新的浅色主题一次
     next.theme = 'light';
   }
+  // v5：新增字段全部可缺省（examDate / activity / gamification / meta），
+  // 由 sanitizeState 补默认值；老用户的连续记录在 sanitizeGamification 中按历史达标日折算。
   next.version = STATE_VERSION;
   return next;
 }
@@ -224,8 +466,152 @@ function sanitizeCounterGroup(value){
   };
 }
 
+/* ---------- v5 数据层：周键 / 行为台账 / XP 与连续 ---------- */
+function isoWeekKey(value){
+  const base = parseDateKey(value);
+  const d = new Date(base.getTime());
+  d.setHours(0,0,0,0);
+  const weekday = (d.getDay() + 6) % 7;          // 周一 = 0
+  d.setDate(d.getDate() - weekday + 3);          // 本周周四
+  const firstThursday = new Date(d.getFullYear(), 0, 4);
+  const firstWeekday = (firstThursday.getDay() + 6) % 7;
+  firstThursday.setDate(firstThursday.getDate() - firstWeekday + 3);
+  const week = 1 + Math.round((d.getTime() - firstThursday.getTime()) / (7 * 86400000));
+  return `${d.getFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+function blankRepair(){
+  return {weekKey: isoWeekKey(todayKey()), used:false, forDate:null};
+}
+function sanitizeRepair(value){
+  const source = isPlainObject(value) ? value : {};
+  const currentWeek = isoWeekKey(todayKey());
+  return {
+    weekKey: currentWeek,
+    used: source.weekKey === currentWeek && source.used === true,
+    forDate: isDateKey(source.forDate) ? source.forDate : null
+  };
+}
+function blankGamification(){
+  return {
+    xp: {total:0, daily:{}, events:{}, outDays:[]},
+    goal: {tier:'standard', targetXp:XP_TIERS.standard, updatedAt:0},
+    streak: {current:0, best:0, lastQualified:null, legacy:false, repair:blankRepair()}
+  };
+}
+function sanitizeXpStore(value){
+  const source = isPlainObject(value) ? value : {};
+  const daily = {};
+  Object.entries(isPlainObject(source.daily) ? source.daily : {})
+    .filter(([key])=>isDateKey(key))
+    .sort((a,b)=>a[0] < b[0] ? -1 : 1)
+    .slice(-365)
+    .forEach(([key, xp])=>{ daily[key] = Math.max(0, Math.floor(safeNumber(xp))); });
+
+  const events = {};
+  Object.entries(isPlainObject(source.events) ? source.events : {}).forEach(([key, event])=>{
+    if(!isPlainObject(event)) return;
+    events[safeString(key, 120)] = {
+      xp: Math.max(0, Math.floor(safeNumber(event.xp))),
+      at: Math.max(0, safeNumber(event.at))
+    };
+  });
+  const trimmedEvents = Object.entries(events)
+    .sort((a,b)=>safeNumber(a[1].at) - safeNumber(b[1].at))
+    .slice(-500);
+  const outDays = [...new Set((Array.isArray(source.outDays) ? source.outDays : []).filter(isDateKey))].sort().slice(-365);
+
+  return {
+    total: Math.max(0, Math.floor(safeNumber(source.total))),
+    daily,
+    events: Object.fromEntries(trimmedEvents),
+    outDays
+  };
+}
+function sanitizeGamification(value, base, fromVersion){
+  if(isPlainObject(value)){
+    const goalSource = isPlainObject(value.goal) ? value.goal : {};
+    const tier = XP_TIERS[goalSource.tier] ? goalSource.tier : 'standard';
+    const streakSource = isPlainObject(value.streak) ? value.streak : {};
+    return {
+      xp: sanitizeXpStore(value.xp),
+      goal: {tier, targetXp:XP_TIERS[tier], updatedAt:Math.max(0, safeNumber(goalSource.updatedAt))},
+      streak: {
+        current: Math.max(0, Math.floor(safeNumber(streakSource.current))),
+        best: Math.max(0, Math.floor(safeNumber(streakSource.best))),
+        lastQualified: isDateKey(streakSource.lastQualified) ? streakSource.lastQualified : null,
+        legacy: streakSource.legacy === true,
+        repair: sanitizeRepair(streakSource.repair)
+      }
+    };
+  }
+  const blank = blankGamification();
+  if(fromVersion < STATE_VERSION) return migrateLegacyGamification(base, blank);
+  return blank;
+}
+/* 老用户祖父条款：历史学习日按“达标日”折算为 30 XP + 输出动作，连续天数不清零 */
+function migrateLegacyGamification(base, game){
+  const dates = [...new Set(base.studyDates)].sort();
+  if(!dates.length) return game;
+  dates.slice(-365).forEach(date=>{
+    game.xp.daily[date] = Math.max(STREAK_LINE, safeNumber(game.xp.daily[date]));
+    if(!game.xp.outDays.includes(date)) game.xp.outDays.push(date);
+  });
+  const masteredExercises = Object.values(base.exerciseResults).filter(result=>safeNumber(result.rate) >= 2).length;
+  const reviewedCards = SR.getReviewedCount();
+  const mockExams = base.mockExams.length;
+  game.xp.total = Math.min(1000, masteredExercises * 10 + reviewedCards * 2 + mockExams * 60);
+  const legacyStreak = computeDateStreak(dates);
+  game.streak.current = legacyStreak;
+  game.streak.best = legacyStreak;
+  game.streak.lastQualified = dates[dates.length - 1] || null;
+  game.streak.legacy = true;
+  return game;
+}
+/* 与 v4 的 getStreak 完全一致的日期序列算法，仅用于迁移时还原老用户连续天数 */
+function computeDateStreak(dates){
+  const set = new Set(dates);
+  const today = todayKey();
+  const yesterday = dateKey(new Date(Date.now() - 86400000));
+  const anchor = set.has(today) ? today : (set.has(yesterday) ? yesterday : null);
+  if(!anchor) return 0;
+  const baseTime = parseDateKey(anchor).getTime();
+  let streak = 0;
+  for(let i=0;i<730;i++){
+    if(!set.has(dateKey(new Date(baseTime - i * 86400000)))) break;
+    streak++;
+  }
+  return streak;
+}
+
+function sanitizeActivity(value){
+  const cutoff = dateKey(new Date(Date.now() - (ACTIVITY_KEEP_DAYS - 1) * 86400000));
+  const list = Array.isArray(value) ? value : [];
+  return list
+    .slice(-ACTIVITY_MAX_ITEMS)
+    .filter(isPlainObject)
+    .map(item=>({
+      date: isDateKey(item.date) ? item.date : '',
+      kind: safeString(item.kind, 20).replace(/[^\w.-]/g, ''),
+      id: safeString(item.id, 80),
+      at: Math.max(0, safeNumber(item.at))
+    }))
+    .filter(item=>item.date && item.kind && item.date >= cutoff);
+}
+function sanitizeMeta(value){
+  const source = isPlainObject(value) ? value : {};
+  return {
+    savedAt: Math.max(0, safeNumber(source.savedAt)),
+    snapshotAt: Math.max(0, safeNumber(source.snapshotAt)),
+    prunedAt: Math.max(0, safeNumber(source.prunedAt)),
+    prunedCount: Math.max(0, Math.floor(safeNumber(source.prunedCount)))
+  };
+}
+
 function sanitizeState(input){
-  const source = migrateState(isPlainObject(input) ? input : {});
+  const raw = isPlainObject(input) ? input : {};
+  const fromVersion = Math.max(0, Math.floor(safeNumber(raw.version)));
+  const source = migrateState(raw);
   const next = {
     version: STATE_VERSION,
     studyDates: Array.isArray(source.studyDates) ? source.studyDates.filter(isDateKey).slice(-365) : [],
@@ -242,7 +628,11 @@ function sanitizeState(input){
     theme: ['dark','light'].includes(source.theme) ? source.theme : 'light',
     timerEnabled: source.timerEnabled === undefined ? true : source.timerEnabled === true,
     startDate: isDateKey(source.startDate) ? source.startDate : todayKey(),
-    onboarded: source.onboarded === true
+    examDate: isDateKey(source.examDate) ? source.examDate : null,
+    onboarded: source.onboarded === true,
+    activity: sanitizeActivity(source.activity),
+    meta: sanitizeMeta(source.meta),
+    gamification: null
   };
 
   if(isPlainObject(source.exerciseResults)){
@@ -255,7 +645,10 @@ function sanitizeState(input){
         answer: safeString(result.answer, 5000),
         timestamp: Math.max(0, safeNumber(result.timestamp)),
         skillId: safeString(result.skillId, 60).replace(/[^\w.-]/g, ''),
-        exIdx: Math.max(0, Math.floor(safeNumber(result.exIdx)))
+        exIdx: Math.max(0, Math.floor(safeNumber(result.exIdx))),
+        durationSec: Math.max(0, Math.floor(safeNumber(result.durationSec))),
+        wordCount: Math.max(0, Math.floor(safeNumber(result.wordCount))),
+        covered: Math.max(0, Math.floor(safeNumber(result.covered)))
       };
     });
   }
@@ -318,13 +711,47 @@ function sanitizeState(input){
     });
   }
 
+  // gamification 最后构建：迁移折算需要已清洗的练习、错题与模考数据
+  next.gamification = sanitizeGamification(source.gamification, next, fromVersion);
   return next;
 }
 
 let state = sanitizeState(readJSON(STORE_KEY, {}));
 
-function saveState(){
-  writeJSON(STORE_KEY, state);
+/* 统一保存出口：先量体积 → 超阈值先裁剪 → 写 → 失败进只读保护并重试一次 */
+function saveState(options){
+  const opts = options || {};
+  if(!storageOk){
+    enterStorageFault({err:'unavailable'}, STORE_KEY);
+    return false;
+  }
+  if(storageFault.active && opts.autosave === true) return false;
+
+  let measured = measureState();
+  if(measured.totalChars > STORAGE_LIMIT.pruneAt){
+    snapshot('pre-prune');
+    pruneState(STORAGE_LIMIT.pruneTo);
+  }
+
+  const previousSavedAt = state.meta.savedAt;
+  state.meta.savedAt = Date.now();
+  let result = writeJSON(STORE_KEY, state);
+  if(!result.ok && result.err === 'quota'){
+    enterStorageFault(result, STORE_KEY);
+    snapshot('quota');
+    pruneState(STORAGE_LIMIT.pruneTo);
+    result = writeJSON(STORE_KEY, state);
+  }
+  if(!result.ok){
+    state.meta.savedAt = previousSavedAt;
+    enterStorageFault(result, STORE_KEY);
+    return false;
+  }
+  if(storageFault.active){
+    storageFault.recovered = true;
+    renderStorageBanner();
+  }
+  return true;
 }
 
 /* ============================================================
@@ -446,20 +873,139 @@ function recordStudyDay(){
   }
 }
 function getStreak(){
-  const dates = [...new Set(state.studyDates)].sort().reverse();
-  if(!dates.length) return 0;
+  return computeStreak(date=>isQualified(date));
+}
+function computeStreak(predicate){
   const today = todayKey();
   const yesterday = dateKey(new Date(Date.now() - 86400000));
-  if(dates[0] !== today && dates[0] !== yesterday) return 0;
+  const anchor = predicate(today) ? today : (predicate(yesterday) ? yesterday : null);
+  if(!anchor) return 0;
+  const baseTime = parseDateKey(anchor).getTime();
   let streak = 0;
-  let cursor = new Date();
-  if(dates[0] === yesterday) cursor = new Date(Date.now() - 86400000);
   for(let i=0;i<730;i++){
-    const key = dateKey(new Date(cursor.getTime() - i * 86400000));
-    if(dates.includes(key)) streak++;
-    else break;
+    if(!predicate(dateKey(new Date(baseTime - i * 86400000)))) break;
+    streak++;
   }
   return streak;
+}
+
+/* ============================================================
+   v5 数据层：行为台账 + XP 内核 + 连续判定
+   台账与 XP 是 R3/R4/R5 的共同事实来源，本批只落数据，不接 UI。
+   ============================================================ */
+function getTodayActivity(kind){
+  return state.activity.filter(item=>item.date === todayKey() && (!kind || item.kind === kind));
+}
+function countTodayActivity(kind, id){
+  return getTodayActivity(kind).filter(item=>!id || item.id === id).length;
+}
+/* 只登记事实，是否落盘由调用方随后的 saveState / grantXp 决定 */
+function logActivity(kind, id){
+  const entry = {
+    date: todayKey(),
+    kind: safeString(kind, 20).replace(/[^\w.-]/g, ''),
+    id: safeString(id, 80),
+    at: Date.now()
+  };
+  if(!entry.kind) return null;
+  state.activity.push(entry);
+  const cutoff = dateKey(new Date(Date.now() - (ACTIVITY_KEEP_DAYS - 1) * 86400000));
+  state.activity = state.activity.filter(item=>item.date >= cutoff).slice(-ACTIVITY_MAX_ITEMS);
+  return entry;
+}
+
+function xpEventKey(date, action, id, nth){
+  return `${date}|${action}|${id}|${nth}`;
+}
+function hasRecentXpEvent(action, id, windowMs){
+  const now = Date.now();
+  const needle = `|${action}|${id}|`;
+  return Object.entries(state.gamification.xp.events).some(([key, event])=>{
+    return key.includes(needle) && now - safeNumber(event.at) < windowMs;
+  });
+}
+function trimXpStore(xp){
+  const dailyKeys = Object.keys(xp.daily).filter(isDateKey).sort();
+  if(dailyKeys.length > 365) dailyKeys.slice(0, dailyKeys.length - 365).forEach(key=>delete xp.daily[key]);
+  const events = Object.entries(xp.events).sort((a,b)=>safeNumber(a[1].at) - safeNumber(b[1].at));
+  if(events.length > 500) events.slice(0, events.length - 500).forEach(([key])=>delete xp.events[key]);
+  xp.outDays = [...new Set(xp.outDays.filter(isDateKey))].sort().slice(-365);
+}
+/* 唯一 XP 发放入口：日期|动作|对象|第几次 幂等；写盘失败回滚并返回 0 */
+function grantXp(options){
+  const opts = isPlainObject(options) ? options : {};
+  const action = String(opts.action || '');
+  const rule = XP_ACTIONS[action];
+  if(!rule) return 0;
+  const id = safeString(opts.id || 'any', 80).replace(/[^\w.-]/g, '') || 'any';
+  const date = isDateKey(opts.date) ? opts.date : todayKey();
+  const xp = state.gamification.xp;
+  const nthMax = clamp(Math.floor(safeNumber(opts.nthMax, rule.max)), 1, 99);
+  if(action === 'error' && hasRecentXpEvent('error', id, 12 * 3600 * 1000)) return 0;
+
+  let nth = 1;
+  while(xp.events[xpEventKey(date, action, id, nth)]) nth++;
+  if(nth > nthMax) return 0;
+
+  const amount = nth === 1
+    ? (opts.firstXp === undefined ? rule.first : Math.max(0, Math.floor(safeNumber(opts.firstXp))))
+    : rule.repeat;
+  if(amount <= 0) return 0;
+
+  const key = xpEventKey(date, action, id, nth);
+  const backup = {
+    total: xp.total,
+    daily: xp.daily[date],
+    hadDaily: Object.prototype.hasOwnProperty.call(xp.daily, date),
+    outDayAdded: false
+  };
+  xp.events[key] = {xp:amount, at:Date.now()};
+  xp.total += amount;
+  xp.daily[date] = safeNumber(xp.daily[date]) + amount;
+  if(OUTPUT_XP_ACTIONS.includes(action) && !xp.outDays.includes(date)){
+    xp.outDays.push(date);
+    backup.outDayAdded = true;
+  }
+  trimXpStore(xp);
+  updateStreakFromXp();
+  if(!saveState()){
+    xp.total = backup.total;
+    delete xp.events[key];
+    if(backup.hadDaily) xp.daily[date] = backup.daily;
+    else delete xp.daily[date];
+    if(backup.outDayAdded) xp.outDays = xp.outDays.filter(day=>day !== date);
+    return 0;
+  }
+  return amount;
+}
+function isQualified(date){
+  const xp = state.gamification.xp;
+  return safeNumber(xp.daily[date]) >= STREAK_LINE && xp.outDays.includes(date);
+}
+function getLatestQualifiedDate(){
+  for(let i=0;i<365;i++){
+    const key = dateKey(new Date(Date.now() - i * 86400000));
+    if(isQualified(key)) return key;
+  }
+  return null;
+}
+function updateStreakFromXp(){
+  const streak = state.gamification.streak;
+  const current = getStreak();
+  streak.current = current;
+  if(current > safeNumber(streak.best)) streak.best = current;
+  const latest = getLatestQualifiedDate();
+  if(latest) streak.lastQualified = latest;
+}
+function getTodayXp(){
+  return Math.max(0, Math.floor(safeNumber(state.gamification.xp.daily[todayKey()])));
+}
+function getGoalXp(){
+  return XP_TIERS[state.gamification.goal.tier] || XP_TIERS.standard;
+}
+/* 字数目标按题型给默认值，R4 接入 UI 时直接使用 */
+function getWordLimit(typeId){
+  return WORD_LIMIT_BY_TYPE[typeId] || 0;
 }
 function getTodayStudyMinutes(){
   return Math.round(safeNumber(state.dailyTime[todayKey()]) / 60000);
@@ -667,7 +1213,7 @@ function renderHome(){
   });
 
   const taskHtml = tasks.length ? tasks.map(task=>`
-    <div class="task-item" onclick="${task.kind === 'skill' ? `goToSkill('${escapeJsString(task.sid)}')` : `goToDeckReview('${escapeJsString(task.deck)}')`}">
+    <div class="task-item" data-action="${task.kind === 'skill' ? 'open-skill' : 'open-deck'}" data-id="${escapeAttr(task.kind === 'skill' ? task.sid : task.deck)}">
       <div class="task-check ${task.done ? 'done' : ''}">${task.done ? '✓' : ''}</div>
       <div class="task-info">
         <div class="task-name">${escapeHtml(task.name)}</div>
@@ -696,11 +1242,11 @@ function renderHome(){
     const pendingSkill = tasks.find(task=>task.kind === 'skill' && !task.done);
     const pendingCard = tasks.find(task=>task.kind === 'card' && task.desc.indexOf('0 张待复习') !== 0);
     if(pendingSkill){
-      startBtn.innerHTML = `<button class="btn btn-primary btn-block" onclick="goToSkill('${escapeJsString(pendingSkill.sid)}')">▶ 开始今日练习</button>`;
+      startBtn.innerHTML = `<button class="btn btn-primary btn-block" data-action="open-skill" data-id="${escapeAttr(pendingSkill.sid)}">▶ 开始今日练习</button>`;
     }else if(pendingCard){
-      startBtn.innerHTML = `<button class="btn btn-accent btn-block" onclick="goToDeckReview('${escapeJsString(pendingCard.deck)}')">📖 去复习卡片</button>`;
+      startBtn.innerHTML = `<button class="btn btn-accent btn-block" data-action="open-deck" data-id="${escapeAttr(pendingCard.deck)}">📖 去复习卡片</button>`;
     }else{
-      startBtn.innerHTML = `<button class="btn btn-primary btn-block" onclick="switchView('practice')">✏️ 开始自由练习</button>`;
+      startBtn.innerHTML = `<button class="btn btn-primary btn-block" data-action="start-free-practice">✏️ 开始自由练习</button>`;
     }
   }
   renderBackupReminder();
@@ -752,7 +1298,7 @@ function renderReview(){
       const deck = CARD_DB[deckKey];
       const info = getDeckInfo(deckKey);
       return `
-        <div class="deck-card" onclick="startDeckReview('${escapeJsString(deckKey)}')">
+        <div class="deck-card" data-action="start-deck" data-id="${escapeAttr(deckKey)}">
           <div class="deck-icon">${escapeHtml(deck.icon || '📚')}</div>
           <div class="deck-name">${escapeHtml(deck.name)}</div>
           <div class="deck-stats">
@@ -887,6 +1433,8 @@ function rateCard(rating){
   if(!reviewActive || reviewIdx >= reviewCards.length) return;
   const card = reviewCards[reviewIdx];
   SR.rate(card.id, rating);
+  logActivity('review', card.id);
+  if(!grantXp({action:'card', id:card.id})) saveState();
   if(rating === 1){
     reviewStats.again++;
     addError(card.front, '', card.back, '卡片复习-忘了', 'card', card.id);
@@ -989,12 +1537,16 @@ function saveCurrentDraft(){
   const answer = answerEl.value;
   if(answer.trim()){
     state.exerciseDrafts[key] = {answer, updatedAt:Date.now()};
-    updateDraftStatus('草稿已自动保存', true);
+    const ok = saveState({autosave:true});
+    updateDraftStatus(
+      ok ? '草稿已自动保存' : (storageFault.active ? '草稿未能保存，请先导出备份' : '草稿保存失败，请检查浏览器存储'),
+      ok
+    );
   }else{
     delete state.exerciseDrafts[key];
+    saveState({autosave:true});
     updateDraftStatus('', false);
   }
-  saveState();
 }
 function scheduleDraftSave(){
   updateDraftStatus('正在保存草稿…', false);
@@ -1034,7 +1586,7 @@ function renderPractice(){
     const doneCount = matchedSkills.reduce((sum, skill)=>sum + countSkillDone(skill.id), 0);
     const totalEx = matchedSkills.reduce((sum, skill)=>sum + skill.exercises.length, 0);
     html += `
-      <div class="skill-type-card" onclick="toggleSkillType('${escapeJsString(type.typeId)}')">
+      <div class="skill-type-card" data-action="toggle-skill-type" data-id="${escapeAttr(type.typeId)}">
         <div class="stc-header">
           <div class="stc-name">${escapeHtml(type.typeName)} <span class="stc-score">${escapeHtml(type.scoreRange)}</span></div>
           <span class="tag tag-blue">${doneCount}/${totalEx}</span>
@@ -1043,7 +1595,7 @@ function renderPractice(){
         <div class="stc-skills" id="skills-${escapeAttr(type.typeId)}" style="display:${query ? 'block' : 'none'}">
           ${matchedSkills.map(skill=>{
             const sd = countSkillDone(skill.id);
-            return `<div class="skill-item" onclick="event.stopPropagation();openSkill('${escapeJsString(skill.id)}')">
+            return `<div class="skill-item" data-action="open-skill" data-id="${escapeAttr(skill.id)}" data-stop="1">
               <span>${escapeHtml(skill.name)}</span>
               <span class="tag ${sd === skill.exercises.length ? 'tag-green' : 'tag-blue'}">${safeNumber(sd)}/${safeNumber(skill.exercises.length)}</span>
             </div>`;
@@ -1106,7 +1658,7 @@ function renderSkillActions(){
       <span>${done === total ? '✅ 全部掌握' : '建议每题限时 20 分钟'}</span>
     </div>
     <div class="progress-bar mt-8"><div class="fill" style="width:${safePercent(done / Math.max(1, total) * 100)}%"></div></div>
-    <button class="btn btn-primary btn-block mt-12" onclick="openExercise(${nextIdx})">
+    <button class="btn btn-primary btn-block mt-12" data-action="open-exercise" data-idx="${nextIdx}">
       ${done === 0 ? '开始第 1 题' : '继续练习（第 ' + (nextIdx + 1) + ' 题）'}
     </button>
   `;
@@ -1141,7 +1693,7 @@ function openExercise(idx, skipFlush){
   const refEl = $('ex-ref');
   if(refEl){
     refEl.innerHTML = `<div class="ref-label">参考答案</div><div class="ref-text">${escapeHtml(ex.ref)}</div>
-      <button class="btn btn-outline btn-sm ref-copy" onclick="copyText(${JSON.stringify(ex.ref)}, this)">复制</button>`;
+      <button class="btn btn-outline btn-sm ref-copy" data-action="copy-ref">复制</button>`;
     refEl.classList.remove('show');
   }
   $('self-rate') && $('self-rate').classList.add('hidden');
@@ -1162,7 +1714,7 @@ function openExercise(idx, skipFlush){
       let cls = 'dot';
       if(i === idx) cls += ' current';
       else if(result) cls += result.rate >= 2 ? ' done' : ' error';
-      return `<button class="${cls}" onclick="openExercise(${i})">${i+1}</button>`;
+      return `<button class="${cls}" data-action="open-exercise" data-idx="${i}">${i+1}</button>`;
     }).join('');
   }
 }
@@ -1216,6 +1768,8 @@ function selfRate(rating){
   const answerEl = $('ex-answer');
   const answer = answerEl ? answerEl.value : '';
   const ex = currentSkill.exercises[currentExIdx];
+  const previous = state.exerciseResults[key];
+  const wasMastered = Boolean(previous && previous.rate >= 2);
   state.exerciseResults[key] = {
     rate: rating,
     answer,
@@ -1223,9 +1777,11 @@ function selfRate(rating){
     skillId: currentSkill.id,
     exIdx: currentExIdx
   };
+  logActivity('exercise', key);
   if(rating === 1) addError(ex.q, answer, ex.ref, '需再练', 'exercise', key);
   clearCurrentDraft();
   saveState();
+  grantXp({action:'exercise', id:key, firstXp: wasMastered ? 3 : undefined});
   pendingReviewNote = {
     key,
     rating,
@@ -1623,7 +2179,7 @@ function renderErrors(){
     const filters = getErrorFilters();
     if(!filters.includes(currentErrorFilter)) currentErrorFilter = '全部';
     filtersEl.innerHTML = filters.map(filter=>
-      `<button class="filter-btn ${filter === currentErrorFilter ? 'active' : ''}" onclick="filterErrors('${escapeJsString(filter)}', this)">${escapeHtml(filter)}</button>`
+      `<button class="filter-btn ${filter === currentErrorFilter ? 'active' : ''}" data-action="filter-errors" data-filter="${escapeAttr(filter)}">${escapeHtml(filter)}</button>`
     ).join('');
   }
   const visibleErrors = dailyErrorOnly ? getDailyErrorPlan() : errors;
@@ -1692,8 +2248,8 @@ function renderErrorList(errors){
       <div class="ei-meta">
         <span>${formatDate(error.createdAt)}</span>
         <div class="ei-actions">
-          <button class="btn btn-sm btn-primary" onclick="markErrorCorrect('${escapeJsString(error.id)}')">✓ 掌握了</button>
-          <button class="btn btn-sm btn-outline" onclick="removeError('${escapeJsString(error.id)}')">删除</button>
+          <button class="btn btn-sm btn-primary" data-action="mark-error-correct" data-id="${escapeAttr(error.id)}">✓ 掌握了</button>
+          <button class="btn btn-sm btn-outline" data-action="remove-error" data-id="${escapeAttr(error.id)}">删除</button>
         </div>
       </div>
     </div>`;
@@ -1718,6 +2274,8 @@ function markErrorCorrect(id){
     error.cleared = true;
     toast('这道错题已移出错题本', 'success');
   }
+  logActivity('error', id);
+  grantXp({action:'error', id});
   saveState();
   updateErrorBadge();
   renderErrors();
@@ -1750,7 +2308,7 @@ function renderDailyErrorPlan(){
         ${errors.map((error, index)=>`
           <div class="daily-error-item">
             <span>${index+1}. ${escapeHtml(error.errorType)}</span>
-            <button class="btn btn-outline btn-sm" onclick="focusErrorFromPlan('${escapeJsString(error.id)}')">重练</button>
+            <button class="btn btn-outline btn-sm" data-action="focus-error" data-id="${escapeAttr(error.id)}">重练</button>
           </div>
         `).join('')}
       </div>
@@ -1794,9 +2352,9 @@ function startWeekendReview(){
       <div class="rm-q">${index+1}. ${escapeHtml(error.question)}</div>
       <div class="rm-ref" id="wr-${index}"><strong>参考：</strong>${escapeHtml(error.refAnswer)}</div>
       <div class="rm-actions">
-        <button class="btn btn-sm btn-primary" onclick="weekendRate('${escapeJsString(error.id)}', true, ${index})">✓ 掌握了</button>
-        <button class="btn btn-sm btn-outline" onclick="document.getElementById('wr-${index}').classList.add('show')">看答案</button>
-        <button class="btn btn-sm btn-danger" onclick="weekendRate('${escapeJsString(error.id)}', false, ${index})">❌ 还是不会</button>
+        <button class="btn btn-sm btn-primary" data-action="weekend-rate" data-id="${escapeAttr(error.id)}" data-correct="1" data-idx="${index}">✓ 掌握了</button>
+        <button class="btn btn-sm btn-outline" data-action="show-weekend-ref" data-idx="${index}">看答案</button>
+        <button class="btn btn-sm btn-danger" data-action="weekend-rate" data-id="${escapeAttr(error.id)}" data-correct="0" data-idx="${index}">❌ 还是不会</button>
       </div>
     </div>
   `).join('');
@@ -1811,11 +2369,17 @@ function weekendRate(id, correct, idx){
     }else{
       error.correctCount = 0;
     }
+    logActivity('error', id);
+    if(correct) grantXp({action:'error', id});
     saveState();
   }
   const items = document.querySelectorAll('.rm-item');
   if(items[idx]) items[idx].style.opacity = '0.3';
   updateErrorBadge();
+}
+function showWeekendRef(idx){
+  const el = $('wr-' + idx);
+  if(el) el.classList.add('show');
 }
 function closeWeekendModal(){
   const modal = $('weekend-modal');
@@ -1976,7 +2540,7 @@ function renderHandbook(){
   const query = ($('handbook-search')?.value || '').trim().toLowerCase();
 
   tabsEl.innerHTML = categories.map(category=>
-    `<button class="filter-btn ${category === currentHandbookCategory ? 'active' : ''}" onclick="selectHandbookCategory('${escapeJsString(category)}')">${escapeHtml(category)}</button>`
+    `<button class="filter-btn ${category === currentHandbookCategory ? 'active' : ''}" data-action="select-handbook-category" data-category="${escapeAttr(category)}">${escapeHtml(category)}</button>`
   ).join('');
 
   const items = HANDBOOK_SECTIONS.filter(section=>{
@@ -2145,6 +2709,7 @@ function downloadFile(filename, content, mime){
 
 function exportBackup(){
   const payload = buildBackupPayload();
+  snapshot('manual-export');
   const ok = downloadFile(`申论修炼台备份-${todayKey()}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
   if(!ok) return;
   state.lastBackupAt = Date.now();
@@ -2199,9 +2764,13 @@ function importBackup(inputEl){
       `, [
         {label:'取消', className:'btn btn-outline btn-sm'},
         {label:'确认导入', className:'btn btn-danger btn-sm', onClick:()=>{
+          snapshot('pre-import');
           state = nextState;
-          saveState();
-          if(isPlainObject(parsed.sr)) writeJSON(SR.KEY, parsed.sr);
+          const saved = saveState();
+          if(isPlainObject(parsed.sr)){
+            const srResult = writeJSON(SR.KEY, parsed.sr);
+            if(!srResult.ok) enterStorageFault(srResult, SR.KEY);
+          }
           applyTheme();
           updateErrorBadge();
           renderHome();
@@ -2209,7 +2778,7 @@ function importBackup(inputEl){
           if(currentView === 'review') renderReview();
           if(currentView === 'errors') renderErrors();
           if(currentView === 'stats') renderStats();
-          toast('备份已导入', 'success');
+          toast(saved ? '备份已导入' : '备份已载入，但写入本机失败，请立即导出', saved ? 'success' : 'error');
         }}
       ]);
     }catch(e){
@@ -2232,8 +2801,7 @@ function collectDataStats(){
     const sid = key.replace(/-\d+$/, '');
     return !skillIds.has(sid);
   });
-  let bytes = 0;
-  try{ bytes = new Blob([JSON.stringify(state)]).size; }catch(e){ bytes = JSON.stringify(state).length; }
+  const size = measureState();
   return {
     studyDays: state.studyDates.length,
     exercises: Object.keys(state.exerciseResults).length,
@@ -2246,7 +2814,11 @@ function collectDataStats(){
     lastBackup: state.lastBackupAt,
     orphanCards: orphanCards.length,
     orphanResults: orphanResults.length,
-    bytes,
+    bytes: size.bytes,
+    chars: size.totalChars,
+    savedAt: state.meta.savedAt,
+    snapshotAt: state.meta.snapshotAt || getSnapshotAt(),
+    prunedCount: state.meta.prunedCount,
     storageOk
   };
 }
@@ -2255,8 +2827,10 @@ function runDataHealthCheck(){
   const stats = collectDataStats();
   const problems = [];
   if(!stats.storageOk) problems.push('浏览器 localStorage 不可用，刷新后记录会丢失');
+  if(storageFault.active) problems.push('最近一次写入失败，已进入只读保护，请立即导出备份');
   if(stats.orphanCards) problems.push(`发现 ${stats.orphanCards} 条无法对应卡片的复习记录`);
   if(stats.orphanResults) problems.push(`发现 ${stats.orphanResults} 条无法对应技能练习的记录`);
+  if(stats.prunedCount) problems.push(`已自动裁剪 ${stats.prunedCount} 条旧记录以腾出存储空间`);
   if(!stats.lastBackup) problems.push('还没有导出过备份');
   else if(Date.now() - stats.lastBackup > 30 * 86400000) problems.push('距离上次备份已超过 30 天');
 
@@ -2270,7 +2844,9 @@ function runDataHealthCheck(){
       <span>复盘记录</span><strong>${stats.notes}</strong>
       <span>未完成草稿</span><strong>${stats.drafts}</strong>
       <span>模考记录</span><strong>${stats.mockExams}</strong>
-      <span>数据大小</span><strong>${formatBytes(stats.bytes)}</strong>
+      <span>当前体积</span><strong>${formatBytes(stats.bytes)} · ${stats.chars} 码元</strong>
+      <span>最近保存</span><strong>${stats.savedAt ? formatDateTime(stats.savedAt) : '尚未保存'}</strong>
+      <span>上次快照</span><strong>${stats.snapshotAt ? formatDateTime(stats.snapshotAt) : '无'}</strong>
       <span>上次备份</span><strong>${stats.lastBackup ? formatDate(stats.lastBackup) : '从未'}</strong>
     </div>
     ${problems.length
@@ -2318,8 +2894,13 @@ function clearAllData(){
     try{
       localStorage.removeItem(STORE_KEY);
       localStorage.removeItem(SR.KEY);
+      localStorage.removeItem(SNAPSHOT_KEY);
     }catch(e){}
     state = sanitizeState({});
+    storageFault.active = false;
+    storageFault.recovered = false;
+    multiTabNotice = false;
+    renderStorageBanner();
     saveState();
     updateErrorBadge();
     applyTheme();
@@ -2446,6 +3027,46 @@ function fallbackCopy(text, done){
     done();
   }catch(e){ toast('复制失败，请手动选择文本', 'error'); }
 }
+/* 答案文本不进 HTML 属性，复制时直接从 DOM 读取 */
+function copyCurrentRef(btn){
+  const refEl = $('ex-ref');
+  const domText = refEl && refEl.querySelector('.ref-text') ? refEl.querySelector('.ref-text').textContent : '';
+  const fallback = currentSkill && currentSkill.exercises[currentExIdx] ? currentSkill.exercises[currentExIdx].ref : '';
+  copyText(domText || fallback || '', btn);
+}
+
+/* 动态渲染的 HTML 只带 data-action / data-*，统一由 document 级委托分派 */
+const ACTION_HANDLERS = {
+  'open-skill': el => goToSkill(el.dataset.id),
+  'open-deck': el => goToDeckReview(el.dataset.id),
+  'start-deck': el => startDeckReview(el.dataset.id),
+  'start-free-practice': () => switchView('practice'),
+  'toggle-skill-type': el => toggleSkillType(el.dataset.id),
+  'open-exercise': el => openExercise(Number(el.dataset.idx)),
+  'copy-ref': el => copyCurrentRef(el),
+  'filter-errors': el => filterErrors(el.dataset.filter, el),
+  'mark-error-correct': el => markErrorCorrect(el.dataset.id),
+  'remove-error': el => removeError(el.dataset.id),
+  'focus-error': el => focusErrorFromPlan(el.dataset.id),
+  'weekend-rate': el => weekendRate(el.dataset.id, el.dataset.correct === '1', Number(el.dataset.idx)),
+  'show-weekend-ref': el => showWeekendRef(Number(el.dataset.idx)),
+  'select-handbook-category': el => selectHandbookCategory(el.dataset.category),
+  'export-backup': () => exportBackup(),
+  'dismiss-storage-fault': () => dismissStorageFault(),
+  'reload-page': () => location.reload(),
+  'dismiss-multitab': () => { multiTabNotice = false; renderStorageBanner(); }
+};
+function handleAction(event){
+  const target = event && event.target;
+  if(!target || typeof target.closest !== 'function') return false;
+  const el = target.closest('[data-action]');
+  if(!el) return false;
+  const handler = ACTION_HANDLERS[el.dataset.action];
+  if(!handler) return false;
+  if(el.dataset.stop === '1') event.stopPropagation();
+  handler(el, event);
+  return true;
+}
 
 function bindGlobalEvents(){
   if(document.addEventListener){
@@ -2466,13 +3087,24 @@ function bindGlobalEvents(){
     });
 
     document.addEventListener('click', event=>{
+      if(handleAction(event)) return;
       const overlay = event.target.classList && event.target.classList.contains('modal-overlay') ? event.target : null;
       if(overlay && overlay.id !== 'onboarding-modal') overlay.classList.remove('show');
     });
   }
   if(window.addEventListener){
-    window.addEventListener('beforeunload', ()=>{
+    window.addEventListener('storage', event=>{
+      if(!event.key || (event.key !== STORE_KEY && event.key !== SR.KEY)) return;
+      if(storageFault.active || multiTabNotice) return;
+      multiTabNotice = true;
+      renderStorageBanner();
+    });
+    window.addEventListener('beforeunload', event=>{
       if(practiceMode === 'exercise') flushDraftSave();
+      if(storageFault.active){
+        event.preventDefault();
+        event.returnValue = '';
+      }
     });
   }
 }
@@ -2484,6 +3116,7 @@ function init(){
   applyTheme();
   bindGlobalEvents();
   saveState();
+  renderStorageBanner();
   updateErrorBadge();
   renderHome();
   renderSettings();
