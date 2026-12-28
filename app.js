@@ -5,9 +5,9 @@
 
 const STORE_KEY = 'sl_unified_state';
 const SNAPSHOT_KEY = 'sl_unified_snapshot';
-const STATE_VERSION = 5;       // 5 = v5 五项改进批次；6 预留给题库主键迁移
-const APP_VERSION = '2026.12.27';
-const APP_UPDATED_AT = '2026-12-27';
+const STATE_VERSION = 6;       // 6 = 题库稳定主键迁移（v5 → v6）
+const APP_VERSION = '2026.12.29';
+const APP_UPDATED_AT = '2026-12-29';
 const BACKUP_REMINDER_DAYS = 7;
 const BACKUP_REMINDER_EXERCISES = 20;
 const REVIEW_CARD_TIME = 10;          // 每张卡片建议用时（秒）
@@ -45,6 +45,12 @@ const XP_ACTIONS = {
 };
 const OUTPUT_XP_ACTIONS = ['exercise', 'error', 'essay', 'mock'];
 const WORD_LIMIT_BY_TYPE = { summarize: 200, analysis: 300, countermeasure: 400, practical: 500, essay: 1000 };
+
+/* v6 题库稳定主键：题目 ID 形如 s1-1-q03；旧键（技能-下标）形如 s1-1-2，仅用于迁移 */
+const QUESTION_ID_RE = /^s[1-5]-\d-q\d{2}$/;
+const LEGACY_EXERCISE_KEY_RE = /^s[1-5]-\d-\d{1,2}$/;
+const LEGACY_MIRROR_LIMIT = 512 * 1024;   // 回滚镜像体积上限（码元）
+const ORPHAN_MAX = 200;                   // 孤儿记录与孤儿键的保留上限
 
 /* ============================================================
    基础工具
@@ -308,6 +314,19 @@ function getSnapshotAt(){
     return isPlainObject(data) ? Math.max(0, safeNumber(data.at)) : 0;
   }catch(e){ return 0; }
 }
+/* 迁移前的单槽快照：直接写磁盘上的原始状态（此时内存 state 还没构建），失败不阻断迁移 */
+function snapshotRaw(rawState, reason){
+  if(!storageOk) return {ok:false, err:'unavailable'};
+  try{
+    const payload = {at:Date.now(), reason:safeString(reason, 40), state:rawState, sr:SR.load()};
+    const raw = JSON.stringify(payload);
+    if(raw.length > STORAGE_LIMIT.hardAt) return {ok:false, err:'too-large'};
+    try{ localStorage.removeItem(SNAPSHOT_KEY); }catch(e){}
+    return writeJSON(SNAPSHOT_KEY, payload);
+  }catch(e){
+    return {ok:false, err:'write'};
+  }
+}
 
 /* 存储故障态：阻断“假装已保存”，不阻断用户操作 */
 const storageFault = {active:false, reason:'', key:'', at:0, recovered:false};
@@ -443,6 +462,7 @@ const SR = {
    状态
    ============================================================ */
 function migrateState(input){
+  const initialVersion = Math.max(0, Math.floor(safeNumber(input && input.version)));
   const next = isPlainObject(input) ? {...input} : {};
   if(!next.version) next.version = 1;
   if(next.version < 2){
@@ -460,6 +480,21 @@ function migrateState(input){
   }
   // v5：新增字段全部可缺省（examDate / activity / gamification / meta），
   // 由 sanitizeState 补默认值；老用户的连续记录在 sanitizeGamification 中按历史达标日折算。
+  // v6：题库主键迁移。只有磁盘上已有数据（version ≥ 1）才跑，全新安装不写 migration，避免制造「你也迁移过」的假象。
+  if(initialVersion >= 1 && initialVersion < 6){
+    const keyed = migrateExerciseKeys(next);
+    next.exerciseResults = keyed.results;
+    next.exerciseDrafts = keyed.drafts;
+    next.errors = keyed.errors;
+    next.reviewNotes = keyed.notes;
+    next.activity = keyed.activity;
+    if(isPlainObject(next.gamification) && isPlainObject(next.gamification.xp)){
+      next.gamification = {...next.gamification, xp:{...next.gamification.xp, events:keyed.xpEvents}};
+    }
+    next.migration = keyed.report;
+    next.legacy = keyed.legacy;
+    pendingMigrationNotice = keyed.report;
+  }
   next.version = STATE_VERSION;
   return next;
 }
@@ -615,6 +650,248 @@ function sanitizeMeta(value){
   };
 }
 
+/* ============================================================
+   v6 迁移：练习结果 / 草稿 / 错题 / 复盘 / 台账 / XP 事件的题键重映射
+   纯函数：只读入参，返回新集合与报告，不读写 localStorage、不改数值
+   ============================================================ */
+function blankMigrationReport(){
+  return {
+    from: 5, to: STATE_VERSION, at: Date.now(), appVersion: APP_VERSION,
+    snapshot: preMigrationSnapshotStatus,
+    results: {in:0, moved:0, conflict:0, orphan:0},
+    drafts: {in:0, moved:0, conflict:0, orphan:0},
+    errors: {in:0, relinked:0, orphan:0},
+    notes: {in:0, remapped:0, orphan:0},
+    activity: {in:0, remapped:0, dropped:0},
+    xpEvents: {in:0, remapped:0, dropped:0},
+    orphanKeys: [],
+    orphans: {results: []},
+    legacyMirror: 'none'
+  };
+}
+/* 旧键分类：返回 null 表示不是练习旧键（卡片 / 材料 / 词汇 / 模考 / 已是新 ID） */
+function classifyLegacyKey(key){
+  if(typeof key !== 'string' || !LEGACY_EXERCISE_KEY_RE.test(key)) return null;
+  const match = /^s([1-5])-(\d)-(\d{1,2})$/.exec(key);
+  const skillId = `s${match[1]}-${match[2]}`;
+  const idx = Number(match[3]);
+  const skill = findSkill(skillId);
+  if(!skill) return {reason:'unknown-skill', skillId, idx};
+  const entry = QUESTION_INDEX.byLegacyKey.get(key);
+  if(!entry) return {reason: idx >= skill.exercises.length ? 'idx-out-of-range' : 'unmapped', skillId, idx};
+  return {id: entry.id, skillId, idx};
+}
+/* 回滚镜像：只镜像练习结果（草稿仅在 ≤50 份且体积允许时附带），超限一律降级为 none */
+function buildLegacyMirror(results, drafts){
+  const keptAt = Date.now();
+  const empty = {version:5, keptAt, mirror:'none'};
+  let resultsJson = '';
+  try{ resultsJson = JSON.stringify(results || {}); }catch(e){ return empty; }
+  if(!resultsJson || resultsJson === '{}' || resultsJson.length > LEGACY_MIRROR_LIMIT) return empty;
+  const mirror = {version:5, keptAt, mirror:'results', exerciseResults: results};
+  let draftsJson = '';
+  try{ draftsJson = JSON.stringify(drafts || {}); }catch(e){ draftsJson = ''; }
+  const draftCount = isPlainObject(drafts) ? Object.keys(drafts).length : 0;
+  if(draftCount > 0 && draftCount <= 50 && resultsJson.length + draftsJson.length <= LEGACY_MIRROR_LIMIT){
+    mirror.mirror = 'results+drafts';
+    mirror.exerciseDrafts = drafts;
+  }
+  return mirror;
+}
+function migrateExerciseKeys(rawState){
+  const raw = isPlainObject(rawState) ? rawState : {};
+  const report = blankMigrationReport();
+  const orphanResults = [];
+  const orphanKeys = [];
+  const results = {};
+  const drafts = {};
+  const errors = [];
+  const notes = [];
+  const activity = [];
+  const xpEvents = {};
+
+  const rawResults = isPlainObject(raw.exerciseResults) ? raw.exerciseResults : {};
+  Object.entries(rawResults).forEach(([key, result])=>{
+    report.results.in++;
+    if(!isPlainObject(result)) return;
+    const info = classifyLegacyKey(key);
+    if(!info){ results[key] = result; return; }          // 已是新 ID 或其他合成键
+    if(!info.id){
+      report.results.orphan++;
+      if(orphanResults.length < ORPHAN_MAX) orphanResults.push({key, reason:info.reason, at:Date.now(), result});
+      return;
+    }
+    const existing = results[info.id];
+    if(existing){
+      report.results.conflict++;
+      if(safeNumber(existing.timestamp) >= safeNumber(result.timestamp)) return;
+    }
+    results[info.id] = result;
+    report.results.moved++;
+  });
+
+  const rawDrafts = isPlainObject(raw.exerciseDrafts) ? raw.exerciseDrafts : {};
+  Object.entries(rawDrafts).forEach(([key, draft])=>{
+    report.drafts.in++;
+    if(!isPlainObject(draft)) return;
+    const info = classifyLegacyKey(key);
+    if(!info){ drafts[key] = draft; return; }
+    if(!info.id){
+      report.drafts.orphan++;
+      if(orphanKeys.length < ORPHAN_MAX) orphanKeys.push(key);
+      return;
+    }
+    const existing = drafts[info.id];
+    if(existing){
+      report.drafts.conflict++;
+      if(safeNumber(existing.updatedAt) >= safeNumber(draft.updatedAt)) return;
+    }
+    drafts[info.id] = draft;
+    report.drafts.moved++;
+  });
+
+  (Array.isArray(raw.errors) ? raw.errors : []).forEach(error=>{
+    report.errors.in++;
+    if(!isPlainObject(error)) return;
+    const next = {...error};
+    const sourceId = safeString(error.sourceId, 80);
+    const info = classifyLegacyKey(sourceId);
+    if(info){
+      if(info.id){ next.sourceId = info.id; report.errors.relinked++; }
+      else { next.sourceId = ''; next.legacySourceId = sourceId; report.errors.orphan++; }
+    }
+    errors.push(next);
+  });
+
+  (Array.isArray(raw.reviewNotes) ? raw.reviewNotes : []).forEach(note=>{
+    report.notes.in++;
+    if(!isPlainObject(note)) return;
+    const next = {...note};
+    const key = safeString(note.key, 80);
+    const info = classifyLegacyKey(key);
+    if(info){
+      if(info.id){ next.key = info.id; next.questionId = info.id; report.notes.remapped++; }
+      else { next.questionId = null; report.notes.orphan++; }
+    }else if(QUESTION_INDEX.byId.has(key)){
+      next.questionId = key;
+    }else{
+      next.questionId = null;
+    }
+    notes.push(next);
+  });
+
+  (Array.isArray(raw.activity) ? raw.activity : []).forEach(item=>{
+    report.activity.in++;
+    if(!isPlainObject(item)) return;
+    const info = classifyLegacyKey(safeString(item.id, 80));
+    if(info){
+      if(info.id){ activity.push({...item, id:info.id}); report.activity.remapped++; }
+      else report.activity.dropped++;
+      return;
+    }
+    activity.push(item);
+  });
+
+  const rawXp = isPlainObject(raw.gamification) && isPlainObject(raw.gamification.xp) ? raw.gamification.xp : null;
+  Object.entries(rawXp && isPlainObject(rawXp.events) ? rawXp.events : {}).forEach(([key, event])=>{
+    report.xpEvents.in++;
+    const parts = String(key).split('|');
+    const info = parts.length === 4 ? classifyLegacyKey(parts[2]) : null;
+    if(!info){ xpEvents[key] = event; return; }
+    if(!info.id){ report.xpEvents.dropped++; return; }
+    const nextKey = `${parts[0]}|${parts[1]}|${info.id}|${parts[3]}`;
+    const existing = xpEvents[nextKey];
+    if(existing){
+      report.xpEvents.dropped++;
+      if(safeNumber(existing.at) >= safeNumber(event && event.at)) return;
+    }
+    xpEvents[nextKey] = event;
+    report.xpEvents.remapped++;
+  });
+
+  const legacy = buildLegacyMirror(results, drafts);
+  report.legacyMirror = legacy.mirror;
+  report.orphanKeys = orphanKeys;
+  report.orphans = {results: orphanResults};
+  return {results, drafts, errors, notes, activity, xpEvents, report, legacy};
+}
+
+function sanitizeMigration(value){
+  if(!isPlainObject(value)) return null;
+  const num = input=>Math.max(0, Math.floor(safeNumber(input)));
+  const group = (source, keys)=>{
+    const out = {};
+    keys.forEach(key=>{ out[key] = isPlainObject(source) ? num(source[key]) : 0; });
+    return out;
+  };
+  const orphanList = isPlainObject(value.orphans) && Array.isArray(value.orphans.results) ? value.orphans.results : [];
+  return {
+    from: num(value.from) || 5,
+    to: num(value.to) || STATE_VERSION,
+    at: num(value.at),
+    appVersion: safeString(value.appVersion, 20),
+    snapshot: ['ok','failed','skipped'].includes(value.snapshot) ? value.snapshot : 'skipped',
+    results: group(value.results, ['in','moved','conflict','orphan']),
+    drafts: group(value.drafts, ['in','moved','conflict','orphan']),
+    errors: group(value.errors, ['in','relinked','orphan']),
+    notes: group(value.notes, ['in','remapped','orphan']),
+    activity: group(value.activity, ['in','remapped','dropped']),
+    xpEvents: group(value.xpEvents, ['in','remapped','dropped']),
+    orphanKeys: Array.isArray(value.orphanKeys) ? value.orphanKeys.map(key=>safeString(key, 60)).slice(0, ORPHAN_MAX) : [],
+    orphans: {
+      results: orphanList.slice(0, ORPHAN_MAX).filter(isPlainObject).map(item=>({
+        key: safeString(item.key, 60),
+        reason: safeString(item.reason, 20),
+        at: Math.max(0, safeNumber(item.at)),
+        result: isPlainObject(item.result) ? {
+          rate: clamp(Math.floor(safeNumber(item.result.rate)), 0, 3),
+          answer: safeString(item.result.answer, 5000),
+          timestamp: Math.max(0, safeNumber(item.result.timestamp)),
+          skillId: safeString(item.result.skillId, 60),
+          exIdx: Math.max(0, Math.floor(safeNumber(item.result.exIdx)))
+        } : null
+      }))
+    },
+    legacyMirror: ['none','results','results+drafts'].includes(value.legacyMirror) ? value.legacyMirror : 'none'
+  };
+}
+function sanitizeLegacy(value){
+  if(!isPlainObject(value)) return null;
+  const mirror = ['none','results','results+drafts'].includes(value.mirror) ? value.mirror : 'none';
+  const out = {
+    version: Math.max(0, Math.floor(safeNumber(value.version))),
+    keptAt: Math.max(0, safeNumber(value.keptAt)),
+    mirror
+  };
+  if(mirror === 'none') return out;
+  out.exerciseResults = {};
+  Object.entries(isPlainObject(value.exerciseResults) ? value.exerciseResults : {}).slice(0, 2000).forEach(([key, result])=>{
+    if(!isPlainObject(result)) return;
+    const safeKey = safeString(key, 60).replace(/[^\w.-]/g, '');
+    if(!safeKey) return;
+    out.exerciseResults[safeKey] = {
+      rate: clamp(Math.floor(safeNumber(result.rate)), 0, 3),
+      answer: safeString(result.answer, 5000),
+      timestamp: Math.max(0, safeNumber(result.timestamp)),
+      skillId: safeString(result.skillId, 60).replace(/[^\w.-]/g, ''),
+      exIdx: Math.max(0, Math.floor(safeNumber(result.exIdx)))
+    };
+  });
+  if(mirror === 'results+drafts'){
+    out.exerciseDrafts = {};
+    Object.entries(isPlainObject(value.exerciseDrafts) ? value.exerciseDrafts : {}).slice(0, 50).forEach(([key, draft])=>{
+      if(!isPlainObject(draft)) return;
+      const safeKey = safeString(key, 60).replace(/[^\w.-]/g, '');
+      if(!safeKey) return;
+      out.exerciseDrafts[safeKey] = {
+        answer: safeString(draft.answer, 5000),
+        updatedAt: Math.max(0, safeNumber(draft.updatedAt))
+      };
+    });
+  }
+  return out;
+}
+
 function sanitizeState(input){
   const raw = isPlainObject(input) ? input : {};
   const fromVersion = Math.max(0, Math.floor(safeNumber(raw.version)));
@@ -639,6 +916,8 @@ function sanitizeState(input){
     onboarded: source.onboarded === true,
     activity: sanitizeActivity(source.activity),
     meta: sanitizeMeta(source.meta),
+    migration: sanitizeMigration(source.migration),
+    legacy: sanitizeLegacy(source.legacy),
     gamification: null
   };
 
@@ -653,6 +932,7 @@ function sanitizeState(input){
         timestamp: Math.max(0, safeNumber(result.timestamp)),
         skillId: safeString(result.skillId, 60).replace(/[^\w.-]/g, ''),
         exIdx: Math.max(0, Math.floor(safeNumber(result.exIdx))),
+        revision: Math.max(1, Math.floor(safeNumber(result.revision, 1))),
         durationSec: Math.max(0, Math.floor(safeNumber(result.durationSec))),
         wordCount: Math.max(0, Math.floor(safeNumber(result.wordCount))),
         covered: Math.max(0, Math.floor(safeNumber(result.covered)))
@@ -675,6 +955,7 @@ function sanitizeState(input){
   if(Array.isArray(source.reviewNotes)){
     next.reviewNotes = source.reviewNotes.slice(-500).filter(isPlainObject).map(note=>({
       key: safeString(note.key, 80),
+      questionId: note.questionId ? safeString(note.questionId, 80) : null,
       rating: clamp(Math.floor(safeNumber(note.rating)), 0, 3),
       skillId: safeString(note.skillId, 60),
       skillName: safeString(note.skillName, 120),
@@ -705,6 +986,7 @@ function sanitizeState(input){
       errorType: safeString(err.errorType, 80) || '待复习',
       source: err.source === 'card' ? 'card' : 'exercise',
       sourceId: safeString(err.sourceId, 80),
+      legacySourceId: safeString(err.legacySourceId, 80),
       createdAt: Math.max(0, safeNumber(err.createdAt)),
       correctCount: Math.max(0, Math.floor(safeNumber(err.correctCount))),
       cleared: err.cleared === true
@@ -723,7 +1005,12 @@ function sanitizeState(input){
   return next;
 }
 
-let state = sanitizeState(readJSON(STORE_KEY, {}));
+/* 首启：先给磁盘上的 v5 原始状态留一份快照，再做内存迁移；写盘只发生在 init() 的 saveState() */
+const bootRaw = readJSON(STORE_KEY, {});
+if(isPlainObject(bootRaw) && safeNumber(bootRaw.version) >= 1 && safeNumber(bootRaw.version) < STATE_VERSION){
+  preMigrationSnapshotStatus = snapshotRaw(bootRaw, 'pre-migrate').ok ? 'ok' : 'failed';
+}
+let state = sanitizeState(bootRaw);
 
 /* 统一保存出口：先量体积 → 超阈值先裁剪 → 写 → 失败进只读保护并重试一次 */
 function saveState(options){
@@ -846,12 +1133,56 @@ function findSkill(sid){
 function findSkillType(sid){
   return SKILL_DATA.find(type=>type.skills.some(skill=>skill.id === sid)) || null;
 }
+
+/* ---------- v6 题目索引：id 是唯一主键，legacyKey 只服务迁移 ---------- */
+function buildQuestionIndex(){
+  const byId = new Map();
+  const byLegacyKey = new Map();
+  const retired = new Set();
+  const missingId = [];
+  SKILL_DATA.forEach(type=>{
+    (type.skills || []).forEach(skill=>{
+      (skill.exercises || []).forEach((exercise, idx)=>{
+        const id = exercise && typeof exercise.id === 'string' && QUESTION_ID_RE.test(exercise.id)
+          ? exercise.id
+          : '';
+        const entry = {type, skill, exercise, idx, id: id || `x-${skill.id}-${idx}`};
+        if(id) byId.set(id, entry);
+        else missingId.push(entry.id);
+        if(exercise && typeof exercise.legacyKey === 'string' && exercise.legacyKey){
+          byLegacyKey.set(exercise.legacyKey, entry);
+        }
+      });
+    });
+  });
+  const retiredList = typeof RETIRED_QUESTION_IDS !== 'undefined' && Array.isArray(RETIRED_QUESTION_IDS) ? RETIRED_QUESTION_IDS : [];
+  retiredList.forEach(id=>retired.add(id));
+  return {byId, byLegacyKey, retired, missingId};
+}
+const QUESTION_INDEX = typeof SKILL_DATA !== 'undefined'
+  ? buildQuestionIndex()
+  : {byId:new Map(), byLegacyKey:new Map(), retired:new Set(), missingId:[]};
+/* 迁移前的单槽快照结果：ok | failed | skipped，写进迁移报告 */
+let preMigrationSnapshotStatus = 'skipped';
+/* 首启迁移的一次性提示，由 init() 消费 */
+let pendingMigrationNotice = null;
+
+/* 唯一键解析入口：题目对象没写 id 时返回带 x- 前缀的临时键，不落成可被误认的历史键 */
+function resolveExerciseId(skill, idx){
+  if(!skill || !Array.isArray(skill.exercises)) return '';
+  const exercise = skill.exercises[idx];
+  if(!exercise) return '';
+  return typeof exercise.id === 'string' && exercise.id ? exercise.id : `x-${skill.id}-${idx}`;
+}
+function findExerciseById(id){
+  return QUESTION_INDEX.byId.get(id) || null;
+}
 function countSkillDone(sid){
   const skill = findSkill(sid);
   if(!skill) return 0;
   let count = 0;
   skill.exercises.forEach((_, idx)=>{
-    const result = state.exerciseResults[`${sid}-${idx}`];
+    const result = state.exerciseResults[resolveExerciseId(skill, idx)];
     if(result && result.rate >= 2) count++;
   });
   return count;
@@ -1090,9 +1421,14 @@ function applyRepair(){
   renderHome();
   renderSettings();
 }
-/* 字数目标按题型给默认值，R4 接入 UI 时直接使用 */
-function getWordLimit(typeId){
-  return WORD_LIMIT_BY_TYPE[typeId] || 0;
+/* 字数上限解析链：题级 limit → 技能级 limit → 题型默认值 → 0（不显示分母） */
+function getWordLimit(exercise, skill, typeId){
+  const exerciseLimit = exercise && Number.isFinite(exercise.limit) ? Math.floor(exercise.limit) : 0;
+  if(exerciseLimit > 0) return exerciseLimit;
+  const skillLimit = skill && Number.isFinite(skill.limit) ? Math.floor(skill.limit) : 0;
+  if(skillLimit > 0) return skillLimit;
+  const typeLimit = typeId ? WORD_LIMIT_BY_TYPE[typeId] : 0;
+  return typeLimit > 0 ? Math.floor(typeLimit) : 0;
 }
 function addStudyTime(ms){
   const key = todayKey();
@@ -1117,7 +1453,7 @@ function getTodaySkillDone(sid){
   const today = todayKey();
   let done = 0;
   skill.exercises.forEach((_, idx)=>{
-    const result = state.exerciseResults[`${sid}-${idx}`];
+    const result = state.exerciseResults[resolveExerciseId(skill, idx)];
     if(result && result.rate >= 2 && result.timestamp && dateKey(new Date(result.timestamp)) === today) done++;
   });
   return done;
@@ -1854,7 +2190,7 @@ function showPracticePanel(mode){
 }
 
 function getExerciseKey(){
-  return currentSkill ? `${currentSkill.id}-${currentExIdx}` : '';
+  return currentSkill ? resolveExerciseId(currentSkill, currentExIdx) : '';
 }
 
 function prevExerciseIndex(){
@@ -1986,7 +2322,7 @@ function renderSkillActions(){
   const total = currentSkill.exercises.length;
   const done = countSkillDone(currentSkill.id);
   let nextIdx = currentSkill.exercises.findIndex((_, idx)=>{
-    const result = state.exerciseResults[`${currentSkill.id}-${idx}`];
+    const result = state.exerciseResults[resolveExerciseId(currentSkill, idx)];
     return !result || result.rate < 2;
   });
   if(nextIdx < 0) nextIdx = 0;
@@ -2050,7 +2386,7 @@ function openExercise(idx, skipFlush){
   const nav = $('ex-nav');
   if(nav){
     nav.innerHTML = currentSkill.exercises.map((_, i)=>{
-      const result = state.exerciseResults[`${currentSkill.id}-${i}`];
+      const result = state.exerciseResults[resolveExerciseId(currentSkill, i)];
       let cls = 'dot';
       if(i === idx) cls += ' current';
       else if(result) cls += result.rate >= 2 ? ' done' : ' error';
@@ -2149,7 +2485,7 @@ function getExElapsedSec(){
   return exTimerState ? Math.round(exTimerState.elapsedMs / 1000) : 0;
 }
 
-/* 字数只作提示：按题型默认目标，超过目标或低于目标 10% 用主色提醒，不用红色叉号 */
+/* 字数只作提示：limit 是上限，写超才变色；不设下限，避免把微练习答案判成「写得太少」 */
 function countAnswerWords(text){
   return String(text || '').replace(/\s/g, '').length;
 }
@@ -2159,24 +2495,31 @@ function renderWordCount(){
   const answerEl = $('ex-answer');
   const count = countAnswerWords(answerEl ? answerEl.value : '');
   const type = currentSkill ? findSkillType(currentSkill.id) : null;
-  const limit = type ? getWordLimit(type.typeId) : 0;
+  const exercise = currentSkill ? currentSkill.exercises[currentExIdx] : null;
+  const limit = getWordLimit(exercise, currentSkill, type ? type.typeId : '');
   if(!limit){
     el.className = 'ex-wordcount';
     el.textContent = `字数 ${count}`;
     return;
   }
-  const ratio = count / limit;
-  const warn = count > 0 && (count > limit || ratio < 0.9);
-  el.className = 'ex-wordcount' + (warn ? ' warn' : '');
-  el.textContent = `字数 ${count} / 建议 ${limit}`;
+  el.className = 'ex-wordcount' + (count > limit ? ' warn' : '');
+  el.textContent = `字数 ${count} / 上限 ${limit}`;
 }
 
-/* 要点覆盖只对 27 道带 ①② 的题生效；只作提示，不判对错、不回写自评 */
+/* 要点覆盖只对带结构化要点（points）或带 ①② 的题生效；只作提示，不判对错、不回写自评 */
 function normalizeForMatch(text){
   return String(text || '').replace(/[\s，。；、：:,."'“”‘’（）()【】\[\]—\-·!！?？]/g, '').toLowerCase();
 }
-function getRefPoints(ref){
-  const text = String(ref || '');
+function getRefPoints(source){
+  // v6：题目自带 points 时优先用它，ref 原文（含教学批注）只用于展示
+  if(isPlainObject(source)){
+    const points = Array.isArray(source.points)
+      ? source.points.filter(point=>typeof point === 'string' && point.trim())
+      : [];
+    if(points.length >= 2) return points;
+    return getRefPoints(source.ref);
+  }
+  const text = String(source || '');
   if(!/[①②③④⑤⑥]/.test(text)) return [];
   const parts = text.split(/(?=[①②③④⑤⑥])/).map(part=>part.trim()).filter(Boolean)
     .map(part=>part.replace(/^[①②③④⑤⑥]\s*/, ''));
@@ -2202,7 +2545,7 @@ function renderCoverage(){
   const el = $('ex-coverage');
   if(!el || !currentSkill) return;
   const ex = currentSkill.exercises[currentExIdx];
-  const points = getRefPoints(ex ? ex.ref : '');
+  const points = getRefPoints(ex);
   if(!points.length){
     el.className = 'ex-coverage hidden';
     el.innerHTML = '';
@@ -2217,7 +2560,7 @@ function renderCoverage(){
   el.className = 'ex-coverage';
   el.innerHTML = `
     <div class="coverage-title">要点覆盖 ${result.covered} / ${points.length}</div>
-    <div class="coverage-note">${result.missed.length ? `还差「${escapeHtml(missedText)}」` : '要点均已提及'} · 仅作提示，不判分</div>
+    <div class="coverage-note">${result.missed.length ? `还差「${escapeHtml(missedText)}」` : '要点均已提及'} · 仅作提示，不判分 · 要点覆盖仅部分题目提供</div>
   `;
 }
 
@@ -2240,13 +2583,13 @@ function skipExercise(){
 
 function selfRate(rating){
   if(!currentSkill) return;
-  const key = `${currentSkill.id}-${currentExIdx}`;
+  const key = resolveExerciseId(currentSkill, currentExIdx);
   const answerEl = $('ex-answer');
   const answer = answerEl ? answerEl.value : '';
   const ex = currentSkill.exercises[currentExIdx];
   const previous = state.exerciseResults[key];
   const wasMastered = Boolean(previous && previous.rate >= 2);
-  const points = getRefPoints(ex.ref);
+  const points = getRefPoints(ex);
   const coverage = points.length ? getCoverage(answer, points) : null;
   state.exerciseResults[key] = {
     rate: rating,
@@ -2254,6 +2597,7 @@ function selfRate(rating){
     timestamp: Date.now(),
     skillId: currentSkill.id,
     exIdx: currentExIdx,
+    revision: Math.max(1, Math.floor(safeNumber(ex.revision, 1))),
     durationSec: getExElapsedSec(),
     wordCount: countAnswerWords(answer),
     covered: coverage ? coverage.covered : 0
@@ -2266,6 +2610,7 @@ function selfRate(rating){
   stopExTimer();
   pendingReviewNote = {
     key,
+    questionId: key,
     rating,
     skillId: currentSkill.id,
     skillName: currentSkill.name,
@@ -2883,7 +3228,7 @@ function getTypeMastery(type){
   let done = 0;
   type.skills.forEach(skill=>{
     skill.exercises.forEach((_, idx)=>{
-      const result = state.exerciseResults[`${skill.id}-${idx}`];
+      const result = state.exerciseResults[resolveExerciseId(skill, idx)];
       if(result && result.rate >= 2) done++;
     });
   });
@@ -3160,7 +3505,7 @@ function renderSettings(){
         <button class="btn btn-danger btn-sm" onclick="clearAllData()">清空全部数据</button>
       </div>
     </div>
-    <div class="setting-foot">版本 ${APP_VERSION} · 更新于 ${APP_UPDATED_AT} · 数据仅保存在本机</div>
+    <div class="setting-foot">版本 ${APP_VERSION} · 更新于 ${APP_UPDATED_AT} · 数据结构 v${state.version}${state.migration ? ` · 迁移于 ${formatDate(state.migration.at)}` : ''} · 数据仅保存在本机</div>
   `;
 }
 
@@ -3255,7 +3600,7 @@ function downloadFile(filename, content, mime){
 function exportBackup(){
   const payload = buildBackupPayload();
   snapshot('manual-export');
-  const ok = downloadFile(`申论修炼台备份-${todayKey()}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+  const ok = downloadFile(`申论修炼台备份-${todayKey()}-v${STATE_VERSION}.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
   if(!ok) return;
   state.lastBackupAt = Date.now();
   saveState();
@@ -3287,9 +3632,11 @@ function importBackup(inputEl){
       const incoming = isPlainObject(parsed.state) ? parsed.state : parsed;
       if(!isPlainObject(incoming)) throw new Error('invalid');
       const nextState = sanitizeState(incoming);
+      const migration = nextState.migration;
       const summary = {
         days: nextState.studyDates.length,
         exercises: Object.keys(nextState.exerciseResults).length,
+        orphans: migration ? safeNumber(migration.results.orphan) : 0,
         errors: nextState.errors.filter(error=>!error.cleared).length,
         notes: nextState.reviewNotes.length,
         drafts: Object.keys(nextState.exerciseDrafts).length
@@ -3301,6 +3648,7 @@ function importBackup(inputEl){
         <div class="info-grid">
           <span>学习天数</span><strong>${summary.days}</strong>
           <span>练习记录</span><strong>${summary.exercises}</strong>
+          <span>孤儿记录</span><strong>${summary.orphans}</strong>
           <span>错题</span><strong>${summary.errors}</strong>
           <span>复盘</span><strong>${summary.notes}</strong>
           <span>草稿</span><strong>${summary.drafts}</strong>
@@ -3311,6 +3659,7 @@ function importBackup(inputEl){
         {label:'确认导入', className:'btn btn-danger btn-sm', onClick:()=>{
           snapshot('pre-import');
           state = nextState;
+          pendingMigrationNotice = null;
           const saved = saveState();
           if(isPlainObject(parsed.sr)){
             const srResult = writeJSON(SR.KEY, parsed.sr);
@@ -3339,12 +3688,10 @@ function importBackup(inputEl){
 function collectDataStats(){
   const records = SR.load();
   const cardIds = new Set(getAllCards().map(card=>card.id));
-  const skillIds = new Set();
-  SKILL_DATA.forEach(type=>type.skills.forEach(skill=>skillIds.add(skill.id)));
   const orphanCards = Object.keys(records).filter(id=>!cardIds.has(id));
+  // v6：孤儿判定改为查题目字典，不再靠 replace(/-\d+$/) 反推技能
   const orphanResults = Object.keys(state.exerciseResults).filter(key=>{
-    const sid = key.replace(/-\d+$/, '');
-    return !skillIds.has(sid);
+    return !QUESTION_INDEX.byId.has(key) && !QUESTION_INDEX.retired.has(key);
   });
   const size = measureState();
   return {
@@ -3375,6 +3722,9 @@ function runDataHealthCheck(){
   if(storageFault.active) problems.push('最近一次写入失败，已进入只读保护，请立即导出备份');
   if(stats.orphanCards) problems.push(`发现 ${stats.orphanCards} 条无法对应卡片的复习记录`);
   if(stats.orphanResults) problems.push(`发现 ${stats.orphanResults} 条无法对应技能练习的记录`);
+  const migration = state.migration;
+  const orphanMigrated = migration ? safeNumber(migration.results.orphan) : 0;
+  if(orphanMigrated) problems.push(`有 ${orphanMigrated} 条旧记录找不到对应题目，已保留在诊断区，可随备份导出核对`);
   if(stats.prunedCount) problems.push(`已自动裁剪 ${stats.prunedCount} 条旧记录以腾出存储空间`);
   if(!stats.lastBackup) problems.push('还没有导出过备份');
   else if(Date.now() - stats.lastBackup > 30 * 86400000) problems.push('距离上次备份已超过 30 天');
@@ -3393,6 +3743,7 @@ function runDataHealthCheck(){
       <span>最近保存</span><strong>${stats.savedAt ? formatDateTime(stats.savedAt) : '尚未保存'}</strong>
       <span>上次快照</span><strong>${stats.snapshotAt ? formatDateTime(stats.snapshotAt) : '无'}</strong>
       <span>上次备份</span><strong>${stats.lastBackup ? formatDate(stats.lastBackup) : '从未'}</strong>
+      <span>数据结构</span><strong>v${state.version}${migration ? ` · 迁移于 ${formatDate(migration.at)}` : ''}</strong>
     </div>
     ${problems.length
       ? `<div class="health-issues"><div class="setting-label">需要关注</div>${problems.map(text=>`<div class="health-issue">• ${escapeHtml(text)}</div>`).join('')}</div>`
@@ -3685,6 +4036,11 @@ function init(){
   if(!storageOk){
     setTimeout(()=>toast('当前浏览器禁用了本地存储，学习记录无法保存', 'error', 5000), 800);
   }
+  if(pendingMigrationNotice && safeNumber(pendingMigrationNotice.results.moved) > 0){
+    const moved = safeNumber(pendingMigrationNotice.results.moved);
+    setTimeout(()=>toast(`已升级题库主键，${moved} 条练习记录已对齐`, 'success', 3600), 600);
+  }
+  pendingMigrationNotice = null;
 }
 
 if(typeof document !== 'undefined' && document.readyState === 'loading' && document.addEventListener){

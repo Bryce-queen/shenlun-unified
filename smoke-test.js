@@ -63,7 +63,10 @@ const requiredFunctions = [
   'toggleExTimer', 'stopExTimer', 'hideExTimer', 'getExElapsedSec', 'setRateButtonsEnabled',
   // v5 R5 三档目标 / 补签
   'getGoalXp', 'setGoalTier', 'hasOutputToday', 'isStreakDay', 'getRepairState',
-  'canRepair', 'applyRepair', 'renderRepairDesc', 'setExamDate', 'openExamDateSetting'
+  'canRepair', 'applyRepair', 'renderRepairDesc', 'setExamDate', 'openExamDateSetting',
+  // v6 题库稳定主键
+  'buildQuestionIndex', 'resolveExerciseId', 'findExerciseById', 'classifyLegacyKey',
+  'migrateExerciseKeys', 'buildLegacyMirror', 'sanitizeMigration', 'sanitizeLegacy', 'snapshotRaw'
 ];
 requiredFunctions.forEach(name => {
   if(new RegExp(`function\\s+${name}\\s*\\(`).test(app)) ok(name);
@@ -129,8 +132,8 @@ if(!registryMatch){
 
 section('v5 存储与数据契约');
 const versionMatch = app.match(/const STATE_VERSION\s*=\s*(\d+)/);
-if(versionMatch && Number(versionMatch[1]) === 5) ok('STATE_VERSION = 5（6 预留给题库迁移）');
-else fail(`STATE_VERSION 应为 5，当前为 ${versionMatch ? versionMatch[1] : '缺失'}`);
+if(versionMatch && Number(versionMatch[1]) === 6) ok('STATE_VERSION = 6（题库稳定主键迁移）');
+else fail(`STATE_VERSION 应为 6，当前为 ${versionMatch ? versionMatch[1] : '缺失'}`);
 if(app.includes(`SNAPSHOT_KEY = 'sl_unified_snapshot'`)) ok('单槽快照键 sl_unified_snapshot');
 else fail('缺少单槽快照键 sl_unified_snapshot');
 if(/function saveState\([\s\S]*?return true;/.test(app) && /storageFault/.test(app)) ok('保存出口有返回值与故障态');
@@ -221,11 +224,14 @@ else fail('visibilitychange 未暂停练习计时');
 if(/function pauseExTimer\(/.test(app) && /function resumeExTimer\(/.test(app) && /function toggleExTimer\(/.test(app)) ok('练习计时支持暂停 / 恢复');
 else fail('练习计时状态机不完整');
 const wordBody = (app.match(/function renderWordCount\([\s\S]*?\n\}/) || [''])[0];
-if(/getWordLimit\(/.test(wordBody) && /count > limit/.test(wordBody) && /0\.9/.test(wordBody)) ok('字数按题型默认目标，超限或低于 90% 变色');
-else fail('字数提示未使用 getWordLimit 或缺少超限判定');
+if(/getWordLimit\(/.test(wordBody) && /count > limit/.test(wordBody) && /上限/.test(wordBody) && !/0\.9/.test(wordBody)) ok('字数按上限提示，超限才变色，不再有「不足 90%」下界');
+else fail('字数提示不是「上限」口径：仍带下界判定或缺 getWordLimit');
+const limitBody = (app.match(/function getWordLimit\([\s\S]*?\n\}/) || [''])[0];
+if(/exercise\.limit/.test(limitBody) && /skill\.limit/.test(limitBody) && /WORD_LIMIT_BY_TYPE/.test(limitBody)) ok('字数上限解析链：题级 → 技能级 → 题型默认');
+else fail('getWordLimit 缺题级 / 技能级解析链');
 const pointsBody = (app.match(/function getRefPoints\([\s\S]*?\n\}/) || [''])[0];
-if(/\[①②③④⑤⑥\]/.test(pointsBody) && /parts\.length >= 2/.test(pointsBody)) ok('要点覆盖只对带 ①② 的题生效');
-else fail('要点覆盖没有限定在 ①② 切点题');
+if(/source\.points/.test(pointsBody) && /\[①②③④⑤⑥\]/.test(pointsBody) && /parts\.length >= 2/.test(pointsBody)) ok('要点优先用题目 points，缺省回退 ①② 切分 ref');
+else fail('要点覆盖没有「points 优先、ref 回退」的解析顺序');
 if(/getCoverage\(answer, points\)/.test(app) && /coverage\.covered/.test(app)) ok('要点覆盖只作提示并回填 covered');
 else fail('要点覆盖未回填 covered');
 if(/durationSec: getExElapsedSec\(\)/.test(app) && /wordCount: countAnswerWords/.test(app)) ok('自评回填 durationSec / wordCount');
@@ -261,13 +267,34 @@ const weekStripBody = (app.match(/function renderWeekStrip\([\s\S]*?\n\}/) || ['
 if(weekStripBody && !/断签|失去|danger/.test(weekStripBody)) ok('首页周历不出现断签 / 失去类红色警报');
 else fail('首页周历仍带断签警报文案或危险样式');
 
+section('v6 题库稳定主键（静态）');
+if(/const RETIRED_QUESTION_IDS = \[/.test(dataCode)) ok('data.js 声明 RETIRED_QUESTION_IDS');
+else fail('缺少 RETIRED_QUESTION_IDS');
+// 唯一解析入口：不允许再按「技能-下标」拼键读结果
+const legacyKeyPatterns = [
+  /exerciseResults\[\s*`[^`]*\$\{[^}]*\}/,
+  /exerciseDrafts\[\s*`[^`]*\$\{[^}]*\}/,
+  /`\$\{[^}]*\.id\}-\$\{[^}]*(?:idx|i|Idx)\}/
+];
+const legacyHit = legacyKeyPatterns.map(pattern => (app.match(pattern) || [])[0]).filter(Boolean);
+if(legacyHit.length) fail(`app.js 仍有按技能-下标拼键的写法：${legacyHit[0]}`);
+else ok('app.js 不再按下标拼题键（键解析收敛到 resolveExerciseId）');
+if(/function resolveExerciseId\(/.test(app) && /QUESTION_INDEX\.byId\.has\(key\)/.test(app)) ok('孤儿判定改用题目字典');
+else fail('数据体检的孤儿判定没有改用题目字典');
+if(/pre-migration/.test(app) || /'pre-migrate'/.test(app)) ok('迁移前写单槽快照');
+else fail('迁移前没有写快照');
+if(/function migrateExerciseKeys\([\s\S]*?return \{results, drafts, errors, notes, activity, xpEvents, report, legacy\}/.test(app)) ok('migrateExerciseKeys 只返回新集合与报告（纯函数）');
+else fail('migrateExerciseKeys 不是纯函数形态');
+if(/initialVersion < 6/.test(app) && /next\.version = STATE_VERSION/.test(app)) ok('版本门禁：initialVersion < 6 才迁移，迁移后置 STATE_VERSION');
+else fail('缺少 version < 6 的迁移门禁');
+
 
 section('data.js 数据完整性');
 let data = null;
 try{
   const context = {};
   vm.createContext(context);
-  vm.runInContext(`${dataCode}\nglobalThis.__DATA__ = { CARD_DB, SKILL_DATA, WEEK_PLAN, MATERIAL_TRAINING_DATA, HANDBOOK_SECTIONS };`, context);
+  vm.runInContext(`${dataCode}\nglobalThis.__DATA__ = { CARD_DB, SKILL_DATA, WEEK_PLAN, MATERIAL_TRAINING_DATA, HANDBOOK_SECTIONS, RETIRED_QUESTION_IDS };`, context);
   data = context.__DATA__;
   ok('数据脚本可执行');
 }catch(error){
@@ -309,6 +336,102 @@ if(data){
 
   if(data.HANDBOOK_SECTIONS.every(sectionItem => sectionItem.title && sectionItem.body && sectionItem.category)) ok(`手册条目 ${data.HANDBOOK_SECTIONS.length} 条`);
   else fail('手册数据不完整');
+
+  /* ---------- v6 稳定主键：id / legacyKey 全覆盖 ---------- */
+  const QUESTION_ID = /^s[1-5]-\d-q\d{2}$/;
+  const LEGACY_KEY = /^s[1-5]-\d-\d{1,2}$/;
+  const ids = new Set();
+  const legacyKeys = new Set();
+  const retired = Array.isArray(data.RETIRED_QUESTION_IDS) ? data.RETIRED_QUESTION_IDS : [];
+  let idProblems = 0;
+  let legacyProblems = 0;
+  data.SKILL_DATA.forEach(type => type.skills.forEach(skill => {
+    const seen = new Set();
+    skill.exercises.forEach((exercise, index) => {
+      const expectId = `${skill.id}-q${String(index + 1).padStart(2, '0')}`;
+      const expectLegacy = `${skill.id}-${index}`;
+      if(!QUESTION_ID.test(exercise.id || '')){ idProblems++; fail(`题目 id 缺失或格式不合规：${skill.id}#${index + 1}`); }
+      else if(exercise.id !== expectId){ idProblems++; fail(`题目 id 与题号不对齐：${skill.id}#${index + 1} → ${exercise.id}`); }
+      if(ids.has(exercise.id)){ idProblems++; fail(`题目 id 重复：${exercise.id}`); }
+      ids.add(exercise.id);
+      if(exercise.legacyKey !== expectLegacy){ legacyProblems++; fail(`legacyKey 与 v5 旧键不对齐：${skill.id}#${index + 1} → ${exercise.legacyKey}`); }
+      if(legacyKeys.has(exercise.legacyKey)){ legacyProblems++; fail(`legacyKey 重复：${exercise.legacyKey}`); }
+      legacyKeys.add(exercise.legacyKey);
+      seen.add(exercise.legacyKey);
+    });
+    for(let index = 0; index < skill.exercises.length; index++){
+      if(!seen.has(`${skill.id}-${index}`)){ legacyProblems++; fail(`${skill.id} 的 v5 旧键有缺口：${skill.id}-${index}`); }
+    }
+  }));
+  if(!idProblems) ok(`题目 id ${ids.size} 条，格式合规、全局唯一、与题号对齐`);
+  if(!legacyProblems) ok(`legacyKey ${legacyKeys.size} 条，按技能覆盖 v5 的 0..n-1，不重不漏`);
+  if([...legacyKeys].some(key => ids.has(key))) fail('legacyKey 与现存 id 出现交集');
+  else ok('legacyKey 与 id 无交集');
+  if(retired.some(id => ids.has(id))) fail('RETIRED_QUESTION_IDS 与现存 id 出现交集');
+  else ok('RETIRED_QUESTION_IDS 与现存 id 无交集');
+
+  /* ---------- v6 内容门槛（并入 P1-12 最小版） ---------- */
+  // 规则一：ref ≥20 字，且至少 1 个结构标记（①② / ；/ 。/ 换行 / ｜/ ／）
+  // 口径说明：27 题里 11 条 ref 是「A / B 二选一」形态（如 s1-3 全组），只有一个分隔符，
+  // 按 ≥2 会把现有合格内容判失败；改为 ≥1，仍能拦住没有任何结构的整段文字。
+  const REF_MARK = /[①②③④⑤⑥；;。\n\/／|｜]/g;
+  let refProblems = 0;
+  data.SKILL_DATA.forEach(type => type.skills.forEach(skill => skill.exercises.forEach(exercise => {
+    const length = String(exercise.ref || '').replace(/\s/g, '').length;
+    const marks = (String(exercise.ref || '').match(REF_MARK) || []).length;
+    if(length < 20 || marks < 1){
+      refProblems++;
+      fail(`ref 不达标（${length} 字 / ${marks} 个结构标记）：${exercise.id}`);
+    }
+  })));
+  if(!refProblems) ok('规则一：170 条 ref 均 ≥20 字且带结构标记');
+
+  // 规则二：points 存在时 2–5 条、每条 2–20 字、无序号 / 冒号引导语 / 批注黑名单词
+  // 口径说明：分类题与判断题的结论项是类别名（资金类、问题），天然 2–5 字，6 字下限无法满足。
+  const POINT_BLACKLIST = /(注意|记住|原则|改进|示例|高分|必须)/;
+  let pointProblems = 0;
+  let pointQuestions = 0;
+  data.SKILL_DATA.forEach(type => type.skills.forEach(skill => skill.exercises.forEach(exercise => {
+    if(exercise.points === undefined || exercise.points === null) return;
+    pointQuestions++;
+    if(!Array.isArray(exercise.points) || exercise.points.length < 2 || exercise.points.length > 5){
+      pointProblems++;
+      fail(`points 条数应为 2–5：${exercise.id}`);
+      return;
+    }
+    exercise.points.forEach(point => {
+      const text = String(point || '');
+      if(text.length < 2 || text.length > 20){
+        pointProblems++;
+        fail(`points 单条长度应为 2–20 字（${text.length}）：${exercise.id} / ${text}`);
+      }
+      if(/[①②③④⑤⑥：:]/.test(text)){
+        pointProblems++;
+        fail(`points 不得带序号或冒号引导语：${exercise.id} / ${text}`);
+      }
+      if(POINT_BLACKLIST.test(text)){
+        pointProblems++;
+        fail(`points 混入批注词：${exercise.id} / ${text}`);
+      }
+    });
+  })));
+  if(!pointProblems) ok(`规则二：${pointQuestions} 题 points 结构达标（2–5 条、2–20 字、无序号批注）`);
+
+  // 规则三：卡片 front/back ≤120 字，每卡组 ≥8 张
+  let cardProblems = 0;
+  Object.entries(data.CARD_DB).forEach(([deckKey, deck]) => {
+    if(!Array.isArray(deck.cards) || deck.cards.length < 8){
+      cardProblems++;
+      fail(`卡组不足 8 张：${deckKey}`);
+    }
+    (deck.cards || []).forEach(card => {
+      if(String(card.front || '').length > 120 || String(card.back || '').length > 120){
+        cardProblems++;
+        fail(`卡片正反面超过 120 字：${deckKey}/${card.id}`);
+      }
+    });
+  });
+  if(!cardProblems) ok(`规则三：${Object.keys(data.CARD_DB).length} 个卡组 ≥8 张，卡片正反面 ≤120 字`);
 }
 
 console.log('');
