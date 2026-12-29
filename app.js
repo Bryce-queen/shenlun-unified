@@ -809,7 +809,8 @@ function migrateExerciseKeys(rawState){
     report.xpEvents.remapped++;
   });
 
-  const legacy = buildLegacyMirror(results, drafts);
+  // 镜像存的是迁移前的旧键记录：万一 v6 有缺陷，可以让用户回到 v5 版复读
+  const legacy = buildLegacyMirror(rawResults, rawDrafts);
   report.legacyMirror = legacy.mirror;
   report.orphanKeys = orphanKeys;
   report.orphans = {results: orphanResults};
@@ -1005,6 +1006,15 @@ function sanitizeState(input){
   return next;
 }
 
+/* 题目索引必须在读盘迁移之前就绪：先建索引，再读磁盘状态、再迁移 */
+const QUESTION_INDEX = typeof SKILL_DATA !== 'undefined'
+  ? buildQuestionIndex()
+  : {byId:new Map(), byLegacyKey:new Map(), retired:new Set(), missingId:[]};
+/* 迁移前的单槽快照结果：ok | failed | skipped，写进迁移报告 */
+let preMigrationSnapshotStatus = 'skipped';
+/* 首启迁移的一次性提示，由 init() 消费 */
+let pendingMigrationNotice = null;
+
 /* 首启：先给磁盘上的 v5 原始状态留一份快照，再做内存迁移；写盘只发生在 init() 的 saveState() */
 const bootRaw = readJSON(STORE_KEY, {});
 if(isPlainObject(bootRaw) && safeNumber(bootRaw.version) >= 1 && safeNumber(bootRaw.version) < STATE_VERSION){
@@ -1159,14 +1169,6 @@ function buildQuestionIndex(){
   retiredList.forEach(id=>retired.add(id));
   return {byId, byLegacyKey, retired, missingId};
 }
-const QUESTION_INDEX = typeof SKILL_DATA !== 'undefined'
-  ? buildQuestionIndex()
-  : {byId:new Map(), byLegacyKey:new Map(), retired:new Set(), missingId:[]};
-/* 迁移前的单槽快照结果：ok | failed | skipped，写进迁移报告 */
-let preMigrationSnapshotStatus = 'skipped';
-/* 首启迁移的一次性提示，由 init() 消费 */
-let pendingMigrationNotice = null;
-
 /* 唯一键解析入口：题目对象没写 id 时返回带 x- 前缀的临时键，不落成可被误认的历史键 */
 function resolveExerciseId(skill, idx){
   if(!skill || !Array.isArray(skill.exercises)) return '';
