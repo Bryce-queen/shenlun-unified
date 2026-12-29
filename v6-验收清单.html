@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>v6 真机验收清单 · 申论统一修炼台</title>
+<style>
+  :root{
+    --bg:#f5f3ee; --card:#fffefb; --ink:#1f1c18; --muted:#6b6357; --line:#e2ddd2;
+    --accent:#3f6b4f; --accent-soft:#e6efe6; --warn:#a8562f; --warn-soft:#fbeee5;
+    --blue:#33566e; --blue-soft:#e8eff4; --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#161513; --card:#1f1e1b; --ink:#efeae0; --muted:#a39a8c; --line:#37342d;
+      --accent:#8fbf9c; --accent-soft:#24322a; --warn:#e0a181; --warn-soft:#33241d;
+      --blue:#9dc0d4; --blue-soft:#1e2a31;
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+  body{
+    font:16px/1.62 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+    padding:0 0 64px;
+  }
+  header{
+    position:sticky;top:0;z-index:20;background:var(--bg);background:color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:12px 16px 10px;
+  }
+  .head-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  h1{font-size:17px;margin:0;letter-spacing:.2px}
+  .ver{font-size:12px;color:var(--muted);margin-top:2px}
+  .count{font-variant-numeric:tabular-nums;font-size:14px;color:var(--accent);font-weight:600;white-space:nowrap}
+  .bar{height:6px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:9px}
+  .bar > i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s ease}
+  .tools{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+  button{
+    font:inherit;font-size:13px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);min-height:36px;
+  }
+  button:active{transform:scale(.98)}
+  button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+  main{padding:14px 14px 0;max-width:760px;margin:0 auto}
+  section{margin-bottom:22px}
+  .sec-head{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 10px}
+  .sec-head h2{font-size:15px;margin:0;letter-spacing:.3px}
+  .sec-head span{font-size:12px;color:var(--muted)}
+  .brief{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:12px 14px;font-size:14px;color:var(--muted)
+  }
+  .brief b{color:var(--ink)}
+  .brief ol{margin:8px 0 0;padding-left:20px}
+  .brief li{margin:4px 0}
+  .item{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    margin-bottom:10px;overflow:hidden;
+  }
+  .item.done{border-color:var(--accent);background:linear-gradient(0deg,var(--accent-soft),var(--accent-soft))}
+  .row{display:flex;gap:10px;padding:13px 14px;align-items:flex-start;cursor:pointer}
+  .row input{
+    appearance:none;-webkit-appearance:none;flex:0 0 26px;width:26px;height:26px;margin:1px 0 0;
+    border:2px solid var(--line);border-radius:8px;background:var(--bg);position:relative;
+  }
+  .row input:checked{border-color:var(--accent);background:var(--accent)}
+  .row input:checked::after{
+    content:"";position:absolute;left:8px;top:3px;width:6px;height:12px;
+    border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(42deg)
+  }
+  .ti{flex:1;min-width:0}
+  .ti .t{font-size:15px;font-weight:600;line-height:1.45}
+  .ti .s{font-size:12px;color:var(--muted);margin-top:2px}
+  .id{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700;margin-right:6px}
+  .body{padding:0 14px 14px;border-top:1px dashed var(--line);margin-top:-2px}
+  .body h3{
+    font-size:12px;letter-spacing:.6px;color:var(--muted);margin:12px 0 5px;font-weight:600;
+  }
+  .body ol{margin:0;padding-left:20px}
+  .body ol li{margin:3px 0;font-size:14px}
+  .body ul{margin:0;padding-left:18px;list-style:none}
+  .body ul li{font-size:14px;margin:3px 0;position:relative;padding-left:0}
+  .ok li::before{content:"✓";color:var(--accent);font-weight:700;margin-right:6px}
+  .rec{background:var(--warn-soft);border-radius:10px;padding:9px 11px;font-size:13.5px;color:var(--warn)}
+  .rec b{color:inherit}
+  .rec code, .body code{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+    background:color-mix(in srgb, var(--ink) 8%, transparent);padding:1px 5px;border-radius:5px;
+  }
+  .tbl{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:4px}
+  .tbl th,.tbl td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}
+  .tbl th{color:var(--muted);font-weight:600;font-size:12px}
+  footer{max-width:760px;margin:6px auto 0;padding:0 16px;font-size:12.5px;color:var(--muted)}
+  .hidden{display:none !important}
+  @media print{
+    header{position:static;background:none}
+    .tools{display:none}
+    .item,.brief{break-inside:avoid}
+    body{background:#fff;color:#000}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="head-top">
+    <div>
+      <h1>v6 真机验收清单</h1>
+      <div class="ver">申论统一修炼台 · 数据结构 v6 · App 2026.12.29</div>
+    </div>
+    <div class="count" id="count">0 / 0</div>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="tools">
+    <button id="btn-pending">只看未勾</button>
+    <button id="btn-collapse">全部收起</button>
+    <button id="btn-copy">复制未勾项</button>
+    <button id="btn-reset">重置</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="sec-head"><h2>开始之前</h2><span>约 10 分钟</span></div>
+    <div class="brief">
+      <b>需要一份 v5 数据</b>：升级前用旧版页面「数据 → 设置 → 数据备份 → 导出备份」导一份（文件名<b>不带</b> <code>-v6</code>）。
+      没有的话，只做 M1、M5–M7 这几条「原地升级」项。
+      <ol>
+        <li>先抄基线（数据体检）：学习天数 / 练习记录 / 已掌握练习 / 复习卡片 / 错题 / 复盘 / 草稿 / 模考。</li>
+        <li>再抄首页：连续 X 天、本周 n/7；设置页：目标档位、今日 XP。</li>
+        <li>每项不符时给三样：<b>截图</b>、<b>控制台报错原文</b>、<b>localStorage 键与字段路径</b>。</li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="sec-must">
+    <div class="sec-head"><h2>必测</h2><span id="must-count">0 / 0</span></div>
+    <div id="must-list"></div>
+  </section>
+
+  <section id="sec-extra">
+    <div class="sec-head"><h2>补充</h2><span id="extra-count">0 / 0</span></div>
+    <div id="extra-list"></div>
+  </section>
+
+  <section>
+    <div class="sec-head"><h2>判定标准</h2></div>
+    <div class="brief">
+      <b>可放行</b>：必测全过；补充项最多 1–2 条不影响主流程的问题，需登记。<br>
+      <b>需返修</b>：任一必测出现数据丢失、数值变化、页面报错白屏、迁移提示重复出现。<br>
+      <b>已知限制不算缺陷</b>：5 道题参考原文略超上限（题干自带小上限＋含批注）；要点覆盖只覆盖 27 题；错题在改版后可能脱链但保留；v6 备份不要导入旧版；<code>file://</code> 无法安装 PWA 也无法触发更新提示。
+    </div>
+  </section>
+
+  <footer>
+    勾选状态只存在本机浏览器（<code>v6-checklist.v1</code>），不上传。带一份截图或「复制未勾项」结果回传即可。
+  </footer>
+</main>
+
+<script>
+(function(){
+  var CHECK_KEY = 'v6-checklist.v1';
+
+  var ITEMS = [
+    /* ===== 必测 ===== */
+    {
+      id:'M1', must:true, title:'原地升级：首开出现一次性迁移提示',
+      sub:'不导入任何文件，直接打开升级后的页面',
+      steps:[
+        '手机上打开升级后的 v6 页面（旧版记录还在浏览器里），等首页渲染完。',
+        '看屏幕底部提示；随后刷新页面、切后台再回来各一次。'
+      ],
+      expect:[
+        '约 0.6 秒后出现「已升级题库主键，N 条练习记录已对齐」，N 与现有练习记录条数一致。',
+        '练习记录为 0 时不出现这条提示，属正常。',
+        '刷新、切后台后不再出现这条提示。'
+      ],
+      record:'截图首页底部提示区域；控制台报错原文（重点看 Cannot access / migrateExerciseKeys）；sl_unified_state → migration.at。'
+    },
+    {
+      id:'M2', must:true, title:'版本行显示「数据结构 v6 · 迁移于 …」',
+      sub:'设置页底部 + 数据体检',
+      steps:[
+        '数据 → 设置，滚到最底部看版本行。',
+        '点「数据体检」，看「数据结构」一行。'
+      ],
+      expect:[
+        '设置页底部：版本 2026.12.29 · 更新于 2026-12-29 · 数据结构 v6 · 迁移于 2026/12/30 · 数据仅保存在本机。',
+        '日期为首次打开 v6 那天，格式随系统语言可能是 2026/12/30。',
+        '数据体检里「数据结构」与设置页一致。'
+      ],
+      record:'两处各一张截图；控制台；sl_unified_state → version（应为 6）与 → migration.at。'
+    },
+    {
+      id:'M3', must:true, title:'导入 v5 备份：确认弹窗 6 项摘要，且不重复弹迁移提示',
+      sub:'数据 → 设置 → 数据备份 → 导入备份',
+      steps:[
+        '选 v5 备份文件，先看「确认导入备份」弹窗，不急着点。',
+        '记下六项数字后点「确认导入」。'
+      ],
+      expect:[
+        '弹窗有来源「申论统一修炼台」、导出时间。',
+        '六项：学习天数 / 练习记录 / 孤儿记录（v5 备份应为 0） / 错题 / 复盘 / 草稿，与基线一致。',
+        '底部红字「导入会覆盖当前全部学习记录，确定继续吗？」。',
+        '点确认后 toast「备份已导入」；不再弹「已升级题库主键…」（导入路径静默迁移）。',
+        '数据体检仍显示 v6 · 迁移于 今天。'
+      ],
+      record:'弹窗截图＋六项数字；控制台；sl_unified_state → migration.results（in / moved / conflict / orphan / legacyMirror）。'
+    },
+    {
+      id:'M4', must:true, title:'迁移后四类记录逐项对得上',
+      sub:'练习记录、草稿、错题、复盘',
+      steps:[
+        '数据体检：练习记录、已掌握练习，与基线比。',
+        '练习页找带「草稿」标记的题，点进去看文字是否还在、能否继续输入。',
+        '错题页：条数、首屏内容；点一条「去重练」看能不能跳回原题。',
+        '数据页：复盘条数与最近一条内容。'
+      ],
+      expect:[
+        '练习记录条数必须与基线相等；已掌握数允许因判定口径略有出入。',
+        '草稿仍在且可编辑；数据体检「未完成草稿」数与实际一致。',
+        '错题条数一致，题干答案对得上；跳不到原题但条目还在＝脱链保留（已知限制），记下来即可。',
+        '复盘条数一致，薄弱点标签没变空。'
+      ],
+      record:'体检 / 草稿题 / 错题首屏三张截图；控制台；sl_unified_state → exerciseResults（键应为 s1-1-q01 形态）、→ exerciseDrafts、→ errors[].sourceId、→ reviewNotes[].questionId。'
+    },
+    {
+      id:'M5', must:true, title:'打卡、连续天数、周历历史不被改动',
+      sub:'首页周历卡片',
+      steps:[
+        '看「本周 n / 7 天」「连续 X 天 · 最长 Y 天」。',
+        '数 7 格里已达标的格数，和升级前对比。'
+      ],
+      expect:[
+        'n、连续、最长、已达标格数与升级前完全一致。',
+        '今天那格仍有「今天」高亮，不因升级变成全空或全绿。'
+      ],
+      record:'首页周历截图（升级前后各一张更好）；sl_unified_state → studyDates、→ gamification.streak.current / .best / .lastQualified。'
+    },
+    {
+      id:'M6', must:true, title:'XP 总量不变',
+      sub:'目标环 + 设置页',
+      steps:[
+        '看目标环的今日 XP / 目标，以及设置页目标档。',
+        '完成 1 个小动作（复习一张卡或做一题），再看数字。'
+      ],
+      expect:[
+        '升级瞬间 XP 总量不跳变（不多送也不少送）。',
+        '完成动作后正常 +XP，目标环同步变化。'
+      ],
+      record:'目标环截图（升级前后）；控制台；sl_unified_state → gamification.xp.total；事件键变成新 ID 形态属正常。'
+    },
+    {
+      id:'M7', must:true, title:'卡片复习进度不变',
+      sub:'首页复习节点 + 数据体检',
+      steps:[
+        '看首页第 1 个节点「复习 · 卡组名」的说明文字。',
+        '数据体检看「复习卡片」数；进复习页翻几张卡，看是否把已学算成未学。'
+      ],
+      expect:[
+        '「当日到期 N 张 / 当日无到期 · M 张未学」与升级前一致。',
+        '复习卡片数与基线一致；已学卡片不重新算成未学。'
+      ],
+      record:'节点说明截图＋体检数字；sl_unified_sr（键为卡片 ID 如 c1，条数应不变）。'
+    },
+    {
+      id:'M8', must:true, title:'首页 3 个路径节点：可点、可完成、顺序不锁',
+      sub:'今日路径',
+      steps:[
+        '看「今日路径 n / 3 完成」。',
+        '依次点三个节点：复习 · 卡组名 / 练习 · 技能名 / 错题重练。',
+        '完成其中一项后回首页，看节点与计数。'
+      ],
+      expect:[
+        '三个节点分别进入复习页、对应技能练习、错题重练。',
+        '说明文字带「今日 X / Y」进度。',
+        '完成一项后该节点变 ✓、n 加 1；不做第 1 项也能直接做第 3 项。',
+        '没有待重练错题时显示「暂无待重练错题」且为完成态。'
+      ],
+      record:'首页路径区截图；控制台；sl_unified_state → activity（当天 kind / id）。'
+    },
+    {
+      id:'M9', must:true, title:'目标环：数值、档位、没输出动作不闭合',
+      sub:'今日目标环',
+      steps:[
+        '未做任何输出型动作时看目标环卡片。',
+        '做一道练习后回首页再看。'
+      ],
+      expect:[
+        '标题「今日目标 X / Y XP · 标准档」。',
+        '提示按状态变化：还差 N XP · 约 M 道练习 / 再完成 1 次练习、错题、模考即算达标 / 今天达标 · X / Y XP。',
+        '标签显示「还需要输出型动作」或「已完成输出动作」＋「打卡线 30 XP」。',
+        'XP 够但有没输出动作时，环最多到 92%，不闭合。'
+      ],
+      record:'三种状态各一张截图；控制台；sl_unified_state → gamification.goal.tier、→ gamification.xp.daily。'
+    },
+    {
+      id:'M10', must:true, title:'7 格周历：状态、今天高亮、补签入口',
+      sub:'周历卡片',
+      steps:[
+        '看 7 格状态与图例。',
+        '若出现「补签昨天」按钮，点一次。'
+      ],
+      expect:[
+        '7 格＝本周一到周日，状态区分达标 / 学过未达标 / 补签，今天有高亮。',
+        '「连续 X 天 · 最长 Y 天」与数据一致。',
+        '补签后 toast「已补签昨天，周历标记为「补」」，昨天格变补签态、n 加 1；补签不加 XP；按钮消失。'
+      ],
+      record:'周历截图（补签前后）；控制台；sl_unified_state → gamification.streak.repair。'
+    },
+    {
+      id:'M11', must:true, title:'复习：没翻牌不能评分',
+      sub:'复习页',
+      steps:[
+        '开始一组复习，不点卡片，直接点「忘了 / 模糊 / 记住了」。',
+        '点卡片翻面，再点评分按钮；再点卡片翻回。'
+      ],
+      expect:[
+        '未翻牌时三个按钮是禁用态，点不动；提示「先翻牌看完答案，再评分」。',
+        '翻面后按钮可用，提示「看完答案后，选择你的掌握程度」。',
+        '再翻回后按钮重新禁用。'
+      ],
+      record:'截图（禁用态＋提示文案）；控制台；未翻牌时不应新增 activity 里的 review 记录。'
+    },
+    {
+      id:'M12', must:true, title:'复习：点「忘了」回流并进错题本',
+      sub:'复习页 + 错题页',
+      steps:[
+        '翻牌后点「忘了」，看提示。',
+        '把本组做完，看汇总面板。',
+        '去错题页看是否新增一条卡片来源错题。'
+      ],
+      expect:[
+        '提示「忘了 · 10 分钟后再见 · +XP · 本组末尾再出现一次」。',
+        '这张卡在本组最后再出现一次；同一组内只回流一次。',
+        '汇总显示覆盖 / 评分次数 / 用时 / 连对峰值 / 回流张数 ≥ 1。',
+        '错题页新增一条，原因「卡片复习-忘了」，题干为卡片正面。'
+      ],
+      record:'回流提示、汇总面板、错题页三张截图；控制台；sl_unified_state → errors[]（source 为 card）。'
+    },
+    {
+      id:'M13', must:true, title:'练习：字数只提示上限，没有「不足 90%」',
+      sub:'任意技能任选一题',
+      steps:[
+        '输入框里先写 5 个字，看字数行。',
+        '再写到超过上限，看颜色变化。',
+        '切到另一个技能的题，看上限是否跟着变。'
+      ],
+      expect:[
+        '计数显示「字数 5 / 上限 200」（小作文默认 200，分析 300 / 对策 400 / 应用文 500 / 大作文 1000）。',
+        '写很少时没有任何「字数不足 / 少于 90%」提示或变色。',
+        '只有写超才变警示色；切题后上限数字跟着变。'
+      ],
+      record:'少字、超字各一张截图；控制台；该题技能名＋题号。'
+    },
+    {
+      id:'M14', must:true, title:'9 道单题上限抽查',
+      sub:'练习页 → 技能 → 第 N 题',
+      steps:[
+        '按右表进题，读字数行的「上限」数字。'
+      ],
+      table:[
+        ['技能','题号','上限'],
+        ['概括 · 答案组织格式','第 1、2 题','200（与默认相同）'],
+        ['分析 · 识别子类型+快速表态','第 7 题','50'],
+        ['分析 · “怎么办”对策收尾','第 1 题','60'],
+        ['应用文 · 语言风格适配','第 10 题','50'],
+        ['大作文 · 论证一个分论点段','第 10 题','250'],
+        ['大作文 · 标题+开头+结尾精炼','第 2 题','150'],
+        ['大作文 · 标题+开头+结尾精炼','第 4 题','100'],
+        ['大作文 · 标题+开头+结尾精炼','第 10 题','180']
+      ],
+      expect:[
+        '每题上限与右表一致；同一技能内不同题上限可以不同。',
+        '没有列出的题回落题型默认值。'
+      ],
+      record:'该题字数行截图＋技能名/题号；控制台。'
+    },
+    {
+      id:'M15', must:true, title:'要点覆盖：27 题内显示、题外不显示',
+      sub:'概括 · 定位关键句 第 1 题 / 分析 · 多维原因分析 第 4 题 / 大作文 · 标题+开头+结尾精炼 第 8 题',
+      steps:[
+        '先空着答案，看覆盖块。',
+        '点「查看参考答案」，照着把要点补齐，再看覆盖块。',
+        '换一道不带要点的题，看覆盖块是否整块消失。'
+      ],
+      expect:[
+        '空答案：「要点覆盖 0 / N」＋「还差「…」· 仅作提示，不判分 · 要点覆盖仅部分题目提供」。',
+        '补齐后：「要点覆盖 N / N」＋「要点均已提及」。',
+        '不带要点的题：覆盖块不出现，页面不报错、不留空白。',
+        '覆盖只作提示，不影响自评、不写回对错。'
+      ],
+      record:'有覆盖 / 无覆盖各一张截图；控制台；技能名＋题号（题库在前端文件里，备份 JSON 看不到 points）。'
+    },
+    {
+      id:'M16', must:true, title:'练习计时：暂停、继续、看答案自动暂停',
+      sub:'任一限时题',
+      steps:[
+        '进题等几秒，点「暂停」，再等 5 秒，点「继续」。',
+        '点「查看参考答案」，看计时是否停下。'
+      ],
+      expect:[
+        '暂停后秒数冻结，文字变「已暂停 · 剩 m:ss」，按钮变「继续」；再点恢复倒数。',
+        '剩余不到 50% 变黄，不到 30% 变红；归零显示「⏰ 时间到！」且暂停按钮消失。',
+        '点「查看参考答案」会自动暂停。'
+      ],
+      record:'暂停中、继续后各一张截图（含剩余时间）；控制台；sl_unified_state → exerciseResults[id].durationSec。'
+    },
+    {
+      id:'M17', must:true, title:'草稿自动保存与恢复',
+      sub:'练习页',
+      steps:[
+        '在某题写半段话，不提交，切到下一题，再切回来。',
+        '退出练习页并刷新页面，重新进这道题。'
+      ],
+      expect:[
+        '切题时出现「草稿已自动保存」；切回来文字还在。',
+        '刷新后重进仍在；数据体检「未完成草稿」数对得上。',
+        '提交自评后该题草稿消失、计入练习记录，字数与用时回写正常。'
+      ],
+      record:'恢复截图；控制台；sl_unified_state → exerciseDrafts（键应为 s1-1-q05 形态，不该出现 s1-1-4 旧键）。'
+    },
+    {
+      id:'M18', must:true, title:'错题：答对 2 次才移出',
+      sub:'错题页',
+      steps:[
+        '找一条错题，点「掌握了」一次，回列表看。',
+        '再进同一条，再点一次。'
+      ],
+      expect:[
+        '第 1 次：条目仍在，掌握次数 +1，无移除提示。',
+        '第 2 次：toast「这道错题已移出错题本」，条目消失，错题角标减 1。',
+        '「删除」按钮是另一条路径，直接移除，不必答对 2 次。'
+      ],
+      record:'两次操作截图；控制台；sl_unified_state → errors[] 的 correctCount / cleared。'
+    },
+    {
+      id:'M19', must:true, title:'数据体检：字段齐全 + 孤儿与备份提醒',
+      sub:'数据 → 设置 → 数据体检',
+      steps:[
+        '打开数据体检，逐项看字段。',
+        '看「需要关注」区是否有提醒。'
+      ],
+      expect:[
+        '字段：学习天数 / 练习记录 / 已掌握练习 / 复习卡片 / 错题 / 复盘记录 / 未完成草稿 / 模考记录 / 当前体积 / 最近保存 / 上次快照 / 上次备份 / 数据结构（v6 · 迁移于 …）。',
+        '未有备份 →「还没有导出过备份」；超 30 天 → 逾期提醒；有迁移孤儿 →「有 N 条旧记录找不到对应题目，已保留在诊断区，可随备份导出核对」。',
+        '无问题显示「✓ 数据状态良好」；底部「关闭 / 立即备份」可用。'
+      ],
+      record:'体检弹窗整屏截图；控制台；sl_unified_state → migration.results.orphan。'
+    },
+    {
+      id:'M20', must:true, title:'导出备份：文件名带 -v6、内容结构正确',
+      sub:'设置 → 导出备份',
+      steps:[
+        '导出后在下载目录看文件名。',
+        '用文件查看器打开 JSON，看头部字段。'
+      ],
+      expect:[
+        '文件名「申论修炼台备份-2026-12-30-v6.json」（-v6 必须有）；toast「备份已导出，请妥善保存文件」。',
+        '顶层字段：app / version: 6 / exportedAt / state / sr。',
+        'state.version 为 6，exerciseResults 的键是 s1-1-q01 形态，migration 有 at / results / legacy。'
+      ],
+      record:'文件名截图＋JSON 头部 20 行；控制台；sl_unified_state → version。'
+    },
+    {
+      id:'M21', must:true, title:'导入回自己的 v6 备份：数值往返一致',
+      sub:'换浏览器或隐身窗口',
+      steps:[
+        '干净环境打开 v6，导入 M20 导出的 v6 备份。',
+        '对比导入前后：学习天数、练习记录、错题、复盘、草稿、复习到期、连续、XP、目标环。'
+      ],
+      expect:[
+        '确认弹窗六项与导出时体检一致，孤儿记录也一致（以备份为准，不要求为 0）。',
+        '导入后各项数值一致；迁移提示不再重复弹。'
+      ],
+      record:'导入前后体检截图；控制台；sl_unified_state 与 sl_unified_sr 条数对比。'
+    },
+    {
+      id:'M22', must:true, title:'PWA：安装到主屏幕（必须 https 或 localhost）',
+      sub:'Chrome / Edge / iOS Safari',
+      steps:[
+        'Chrome 打开部署地址 → 菜单「安装应用 / 添加到主屏幕」。',
+        'iOS 用 Safari → 分享 →「添加到主屏幕」。',
+        '从主屏图标打开。'
+      ],
+      expect:[
+        '图标与名称正确；从图标打开为全屏、无地址栏。',
+        '用 file:// 双击打开的页面无法安装（Service Worker 不注册），属预期，不算缺陷。'
+      ],
+      record:'菜单项截图（有无安装入口）；控制台 SW 注册报错；地址栏协议是 http 还是 https。'
+    },
+    {
+      id:'M23', must:true, title:'离线可用',
+      sub:'装好 PWA 之后',
+      steps:[
+        '联网完整打开一次。',
+        '开飞行模式，从主屏图标冷启动，翻首页、复习一组、进练习页。'
+      ],
+      expect:[
+        '页面完整加载，不出现浏览器断网页；样式与数据都在。',
+        '离线期间的记录，联网后仍在。'
+      ],
+      record:'断网首屏截图；控制台 Network 失败请求；缓存名应为 shenlun-unified-2026-12-29-v6-id-migration。'
+    },
+    {
+      id:'M24', must:true, title:'更新提示：新版本可感知、可刷新',
+      sub:'等部署方发新版后',
+      steps:[
+        '保持页面打开，或再访问一次。',
+        '看顶部是否出现更新横条，点「立即刷新」。'
+      ],
+      expect:[
+        '首次安装 SW 会静默自动刷新一次（不弹横条），属预期。',
+        '已有旧版在跑时：顶部「发现新版本，刷新后生效。」＋「立即刷新」；点后刷新，版本号变化，数据不丢。'
+      ],
+      record:'横条截图（有无）；控制台 Application → Service Workers 状态；sessionStorage → sl_auto_reload。'
+    },
+
+    /* ===== 补充 ===== */
+    {
+      id:'S1', must:false, title:'迁移只跑一次（幂等）',
+      sub:'刷新 3 次、切后台 2 次',
+      steps:['连续刷新 3 次，切后台再回来 2 次。'],
+      expect:[
+        '迁移提示只在第一次出现。',
+        'migration.at 不再变化。',
+        '练习记录不翻倍、不互相覆盖。'
+      ],
+      record:'sl_unified_state → migration.at 三次读数。'
+    },
+    {
+      id:'S2', must:false, title:'孤儿记录：对不上也不丢',
+      sub:'需要 DevTools',
+      steps:[
+        '把 sl_unified_state.exerciseResults 里任意键改成 s1-1-99，刷新。',
+        '看数据体检，再导出备份看 JSON。'
+      ],
+      expect:[
+        '体检出现「有 1 条旧记录找不到对应题目…」。',
+        '备份里 migration.orphans.results 有这条（带原值与 reason）。',
+        '原记录内容没被删掉。'
+      ],
+      record:'体检提示截图；migration.orphans.results 片段。'
+    },
+    {
+      id:'S3', must:false, title:'XP 事件键已换成新题键',
+      sub:'需要 DevTools',
+      steps:['看 sl_unified_state.gamification.xp.events 的键。'],
+      expect:[
+        '键形如 2026-12-30|exercise|s1-1-q03|1（新 ID）。',
+        '不再出现 s1-1-2 这类旧键。',
+        'xp.total 与首页一致。'
+      ],
+      record:'键名原文；xp.total 数值。'
+    },
+    {
+      id:'S4', must:false, title:'补签流程',
+      sub:'昨天没达标、今天达标',
+      steps:['点周历「补签昨天」。'],
+      expect:[
+        '昨天格变补签态，连续天数接上。',
+        '补签本身不发 XP。',
+        '本周券用完按钮消失，下周一恢复。'
+      ],
+      record:'gamification.streak.repair 字段。'
+    },
+    {
+      id:'S5', must:false, title:'三档目标切换',
+      sub:'设置页',
+      steps:['依次切 轻量 30 / 标准 60 / 冲刺 100 XP，每切一次回首页看目标环。'],
+      expect:[
+        '目标环分母与档位标签立即变化。',
+        '已获得 XP 不清零。',
+        '切换成功有 toast。'
+      ],
+      record:'gamification.goal.tier / targetXp。'
+    },
+    {
+      id:'S6', must:false, title:'材料训练 / 规范词训练自评',
+      sub:'练习页',
+      steps:['各做 1 题并自评。'],
+      expect:[
+        '自评面板收起，XP 正常发放，计数 +1。',
+        '字数行与覆盖块行为同 M13 / M15（无要点则不显示）。'
+      ],
+      record:'vocabTrainer / materialTrainer 字段。'
+    },
+    {
+      id:'S7', must:false, title:'模考记录迁移后仍在',
+      sub:'数据页模考区',
+      steps:['看历史模考条数与时长；新做一次。'],
+      expect:[
+        '历史条数与升级前一致。',
+        '新模考能正常入列。'
+      ],
+      record:'sl_unified_state → mockExams。'
+    },
+    {
+      id:'S8', must:false, title:'键盘快捷（桌面或外接键盘）',
+      sub:'复习页',
+      steps:['按空格翻牌，按 1 / 2 / 3 评分。'],
+      expect:[
+        '与点按等效。',
+        '未翻牌时按 1/2/3 无效。'
+      ],
+      record:'浏览器与键盘型号。'
+    },
+    {
+      id:'S9', must:false, title:'窄屏与分屏布局',
+      sub:'手机 360px、iPad 横竖屏与分屏',
+      steps:['各看首页 / 练习 / 复习。'],
+      expect:[
+        '无横向滚动、无遮挡。',
+        '底部导航与侧边栏按宽度切换。',
+        '目标环与周历不溢出。'
+      ],
+      record:'截图＋机型＋浏览器。'
+    },
+    {
+      id:'S10', must:false, title:'亮色 / 暗色与刷新保持',
+      sub:'设置页',
+      steps:['切「亮色模式」，再切回；刷新页面。'],
+      expect:[
+        '仅外观变化，刷新后保持。',
+        '对比度足够，无白字白底。'
+      ],
+      record:'截图；sl_unified_state → theme。'
+    },
+    {
+      id:'S11', must:false, title:'导入异常文件被拒',
+      sub:'设置 → 导入备份',
+      steps:['导入一个 .txt 或改坏的 JSON。'],
+      expect:[
+        'toast「备份文件格式不正确，导入失败」。',
+        '现有数据不受影响。'
+      ],
+      record:'toast 截图；控制台。'
+    },
+    {
+      id:'S12', must:false, title:'清空数据需二次确认',
+      sub:'设置',
+      steps:['点「清空全部数据」，先点取消。'],
+      expect:[
+        '先弹确认，说明不可恢复并建议先备份。',
+        '点取消后数据完好。'
+      ],
+      record:'确认弹窗截图。'
+    },
+    {
+      id:'S13', must:false, title:'存储不可用兜底',
+      sub:'隐私 / 无痕模式，或禁用站点数据',
+      steps:['用隐私模式打开页面。'],
+      expect:[
+        '顶部出现存储不可用或只读保护提示，并引导「立即导出备份」。',
+        '页面不白屏。'
+      ],
+      record:'顶部提示截图；控制台。'
+    },
+    {
+      id:'S14', must:false, title:'复习计时开关',
+      sub:'设置页',
+      steps:['开启复习计时，进复习页；再关闭。'],
+      expect:[
+        '出现倒计时条；翻牌后计时停止或重置。',
+        '关闭后计时条隐藏。'
+      ],
+      record:'sl_unified_state → timerEnabled。'
+    }
+  ];
+
+  var checked = {};
+  try{ checked = JSON.parse(localStorage.getItem(CHECK_KEY) || '{}') || {}; }catch(e){ checked = {}; }
+  var pendingOnly = false;
+
+  var esc = function(text){
+    return String(text).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  };
+
+  function renderItem(item){
+    var isDone = !!checked[item.id];
+    var steps = item.steps.map(function(step){ return '<li>' + esc(step) + '</li>'; }).join('');
+    var expect = item.expect.map(function(line){ return '<li>' + esc(line) + '</li>'; }).join('');
+    var table = '';
+    if(item.table){
+      table = '<table class="tbl"><thead><tr>' + item.table[0].map(function(cell){ return '<th>' + esc(cell) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        item.table.slice(1).map(function(row){
+          return '<tr>' + row.map(function(cell){ return '<td>' + esc(cell) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table>';
+    }
+    return '<article class="item ' + (isDone ? 'done' : '') + '" data-id="' + item.id + '">' +
+      '<label class="row">' +
+        '<input type="checkbox" data-check="' + item.id + '" ' + (isDone ? 'checked' : '') + '>' +
+        '<div class="ti">' +
+          '<div class="t"><span class="id">' + item.id + '</span>' + esc(item.title) + '</div>' +
+          '<div class="s">' + esc(item.sub || '') + '</div>' +
+        '</div>' +
+      '</label>' +
+      '<div class="body">' +
+        '<h3>操作步骤</h3><ol>' + steps + '</ol>' +
+        (table ? '<h3>上限对照</h3>' + table : '') +
+        '<h3>预期结果</h3><ul class="ok">' + expect + '</ul>' +
+        '<h3>不符时记录</h3><div class="rec">' + esc(item.record) + '</div>' +
+      '</div>' +
+    '</article>';
+  }
+
+  var mustList = document.getElementById('must-list');
+  var extraList = document.getElementById('extra-list');
+  mustList.innerHTML = ITEMS.filter(function(item){ return item.must; }).map(renderItem).join('');
+  extraList.innerHTML = ITEMS.filter(function(item){ return !item.must; }).map(renderItem).join('');
+
+  function refresh(){
+    var total = ITEMS.length;
+    var done = ITEMS.filter(function(item){ return checked[item.id]; }).length;
+    document.getElementById('count').textContent = done + ' / ' + total;
+    document.getElementById('bar').style.width = (total ? (done / total * 100) : 0) + '%';
+    var mustItems = ITEMS.filter(function(item){ return item.must; });
+    document.getElementById('must-count').textContent = mustItems.filter(function(item){ return checked[item.id]; }).length + ' / ' + mustItems.length;
+    var extraItems = ITEMS.filter(function(item){ return !item.must; });
+    document.getElementById('extra-count').textContent = extraItems.filter(function(item){ return checked[item.id]; }).length + ' / ' + extraItems.length;
+
+    document.querySelectorAll('.item').forEach(function(node){
+      var id = node.getAttribute('data-id');
+      node.classList.toggle('done', !!checked[id]);
+      if(pendingOnly && checked[id]) node.classList.add('hidden');
+      else node.classList.remove('hidden');
+    });
+  }
+
+  document.addEventListener('change', function(event){
+    var box = event.target;
+    if(!box || !box.getAttribute || !box.getAttribute('data-check')) return;
+    var id = box.getAttribute('data-check');
+    if(box.checked) checked[id] = true; else delete checked[id];
+    try{ localStorage.setItem(CHECK_KEY, JSON.stringify(checked)); }catch(e){}
+    refresh();
+  });
+
+  document.getElementById('btn-pending').addEventListener('click', function(){
+    pendingOnly = !pendingOnly;
+    this.classList.toggle('on', pendingOnly);
+    this.textContent = pendingOnly ? '显示全部' : '只看未勾';
+    refresh();
+  });
+
+  var collapsed = false;
+  document.getElementById('btn-collapse').addEventListener('click', function(){
+    collapsed = !collapsed;
+    document.querySelectorAll('.item .body').forEach(function(node){ node.classList.toggle('hidden', collapsed); });
+    this.textContent = collapsed ? '全部展开' : '全部收起';
+  });
+
+  document.getElementById('btn-copy').addEventListener('click', function(){
+    var rest = ITEMS.filter(function(item){ return !checked[item.id]; })
+      .map(function(item){ return item.id + ' ' + item.title; });
+    var text = rest.length ? ('未勾项 ' + rest.length + ' 条：\n' + rest.join('\n')) : '全部已勾选。';
+    var button = this;
+    var done = function(){
+      button.textContent = '已复制';
+      setTimeout(function(){ button.textContent = '复制未勾项'; }, 1200);
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(function(){ window.prompt('复制以下内容：', text); });
+    }else{
+      window.prompt('复制以下内容：', text);
+    }
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', function(){
+    if(!window.confirm('清空本页所有勾选记录？不影响 App 里的学习数据。')) return;
+    checked = {};
+    try{ localStorage.removeItem(CHECK_KEY); }catch(e){}
+    document.querySelectorAll('input[data-check]').forEach(function(box){ box.checked = false; });
+    refresh();
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
