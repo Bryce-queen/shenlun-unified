@@ -6,8 +6,8 @@
 const STORE_KEY = 'sl_unified_state';
 const SNAPSHOT_KEY = 'sl_unified_snapshot';
 const STATE_VERSION = 6;       // 6 = 题库稳定主键迁移（v5 → v6）
-const APP_VERSION = '2026.12.29';
-const APP_UPDATED_AT = '2026-12-29';
+const APP_VERSION = '2026.12.31';
+const APP_UPDATED_AT = '2026-12-31';
 const BACKUP_REMINDER_DAYS = 7;
 const BACKUP_REMINDER_EXERCISES = 20;
 const REVIEW_CARD_TIME = 10;          // 每张卡片建议用时（秒）
