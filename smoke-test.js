@@ -232,7 +232,7 @@ else fail('getWordLimit 缺题级 / 技能级解析链');
 const pointsBody = (app.match(/function getRefPoints\([\s\S]*?\n\}/) || [''])[0];
 if(/source\.points/.test(pointsBody) && /\[①②③④⑤⑥\]/.test(pointsBody) && /parts\.length >= 2/.test(pointsBody)) ok('要点优先用题目 points，缺省回退 ①② 切分 ref');
 else fail('要点覆盖没有「points 优先、ref 回退」的解析顺序');
-if(/getCoverage\(answer, points\)/.test(app) && /coverage\.covered/.test(app)) ok('要点覆盖只作提示并回填 covered');
+if(/getCoverage\(answer, points/.test(app) && /coverage\.covered/.test(app)) ok('要点覆盖只作提示并回填 covered');
 else fail('要点覆盖未回填 covered');
 const covBody = (app.match(/function renderCoverage\([\s\S]*?\n\}/) || [''])[0];
 if(/仅作提示，不判分/.test(covBody) && /要点覆盖仅部分题目提供/.test(covBody)) ok('要点覆盖文案注明仅作提示、仅部分题目提供');
@@ -442,6 +442,9 @@ if(data){
     }
   });
   if(!pointGuardProblems) ok('6 题要点回归保护与参考答案对齐（主体分类 / 得分 / 调研报告 / 句式 / 逻辑结构 / 结尾）');
+  const multiQ = exerciseById.get('s2-3-q07');
+  if(multiQ && /（多选）/.test(multiQ.q) && /^①②③/.test(multiQ.ref) && /function getMultiPick/.test(app) && /getCoverage\(answerEl \? answerEl\.value : '', points, ex\)/.test(app)) ok('多选题选项序号作答（①②③）可正确计入覆盖');
+  else fail('多选题选项序号作答未接入覆盖判定');
 
   // 规则三：卡片 front/back ≤120 字，每卡组 ≥8 张
   let cardProblems = 0;

@@ -2527,7 +2527,16 @@ function getRefPoints(source){
     .map(part=>part.replace(/^[①②③④⑤⑥]\s*/, ''));
   return parts.length >= 2 ? parts : [];
 }
-function getCoverage(answer, points){
+function getMultiPick(text){
+  const run = String(text || '').match(/[①②③④⑤⑥](?:\s*[①②③④⑤⑥])*/);
+  return run ? run[0].replace(/\s/g, '') : '';
+}
+function getCoverage(answer, points, source){
+  // 多选题只写选项序号（如「①②③」）时，按参考答案的序号作答直接判覆盖
+  if(source && /[（(]多选[）)]/.test(source.q || '') && /^[①②③④⑤⑥]/.test(source.ref || '')){
+    const picked = getMultiPick(answer), expected = getMultiPick(source.ref);
+    if(picked && expected && picked === expected) return {covered: points.length, missed: []};
+  }
   const norm = normalizeForMatch(answer);
   const missed = [];
   points.forEach(point=>{
@@ -2554,7 +2563,7 @@ function renderCoverage(){
     return;
   }
   const answerEl = $('ex-answer');
-  const result = getCoverage(answerEl ? answerEl.value : '', points);
+  const result = getCoverage(answerEl ? answerEl.value : '', points, ex);
   const missedText = result.missed.map(point=>{
     const label = String(point).split(/[。；;]/)[0] || point;
     return label.length > 12 ? label.slice(0, 12) + '…' : label;
@@ -2592,7 +2601,7 @@ function selfRate(rating){
   const previous = state.exerciseResults[key];
   const wasMastered = Boolean(previous && previous.rate >= 2);
   const points = getRefPoints(ex);
-  const coverage = points.length ? getCoverage(answer, points) : null;
+  const coverage = points.length ? getCoverage(answer, points, ex) : null;
   state.exerciseResults[key] = {
     rate: rating,
     answer,
