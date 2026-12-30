@@ -444,8 +444,8 @@ if(data){
     });
   })));
   if(!pointProblems) ok(`规则二：${pointQuestions} 题 points 结构达标（2–5 条、2–20 字、无序号批注）`);
-  const POINT_QUESTION_TOTAL = 59; // 27（前三批）+ 32（第四批重点题，逐技能补齐）
-  if(pointQuestions === POINT_QUESTION_TOTAL) ok(`要点覆盖范围 ${POINT_QUESTION_TOTAL} 题（第四批补齐后 18 个技能均 ≥3 题）`);
+  const POINT_QUESTION_TOTAL = 93; // 27（前三批）+ 32（第四批）+ 34（第五批，17 个技能各再补 2 题）
+  if(pointQuestions === POINT_QUESTION_TOTAL) ok(`要点覆盖范围 ${POINT_QUESTION_TOTAL} 题（第五批补齐后 17 个技能各 5–7 题）`);
   else fail(`要点覆盖范围应为 ${POINT_QUESTION_TOTAL} 题，实际 ${pointQuestions} 题`);
 
   // 第三批核对补丁：这 6 题的要点需与参考答案的关键结论对齐，避免照抄参考答案仍提示漏点。
@@ -469,14 +469,14 @@ if(data){
   });
   if(!pointGuardProblems) ok('6 题要点回归保护与参考答案对齐（主体分类 / 得分 / 调研报告 / 句式 / 逻辑结构 / 结尾）');
 
-  // 第四批重点题：逐技能补齐到每技能 ≥3 题；并验证「照参考答案作答」在真实 getCoverage 下全部命中
+  // 第四批逐技能补齐到每技能 ≥3 题；第五批每个技能再补 2 题 → 每技能 ≥5 题；并验证「照参考答案作答」在真实 getCoverage 下全部命中
   const thinSkills = [];
   data.SKILL_DATA.forEach(type => type.skills.forEach(skill => {
     const covered = skill.exercises.filter(exercise => Array.isArray(exercise.points) && exercise.points.length).length;
-    if(covered < 3) thinSkills.push(`${skill.id}(${covered})`);
+    if(covered < 5) thinSkills.push(`${skill.id}(${covered})`);
   }));
-  if(!thinSkills.length) ok('18 个技能每个至少 3 题带要点覆盖');
-  else fail(`仍有技能带要点的题少于 3 道：${thinSkills.join('、')}`);
+  if(!thinSkills.length) ok('17 个技能每个至少 5 题带要点覆盖');
+  else fail(`仍有技能带要点的题少于 5 道：${thinSkills.join('、')}`);
 
   const coverageCtx = {};
   vm.createContext(coverageCtx);

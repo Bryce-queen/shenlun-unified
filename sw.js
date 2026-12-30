@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shenlun-unified-2026-12-31-v6-batch4-icons';
+const CACHE_NAME = 'shenlun-unified-2026-12-31-v6-batch5-points';
 const APP_SHELL = [
   './',
   './index.html',
