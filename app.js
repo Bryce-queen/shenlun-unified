@@ -2510,7 +2510,7 @@ function renderWordCount(){
 
 /* 要点覆盖只对带结构化要点（points）或带 ①② 的题生效；只作提示，不判对错、不回写自评 */
 function normalizeForMatch(text){
-  return String(text || '').replace(/[\s，。；、：:,."'“”‘’（）()【】\[\]—\-·!！?？]/g, '').toLowerCase();
+  return String(text || '').replace(/[\s，。；、：:,."'“”‘’（）()【】\[\]／\/—\-·!！?？]/g, '').toLowerCase();
 }
 function getRefPoints(source){
   // v6：题目自带 points 时优先用它，ref 原文（含教学批注）只用于展示
