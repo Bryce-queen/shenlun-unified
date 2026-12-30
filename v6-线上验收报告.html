@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>v6 线上验收报告 · M1–M24</title>
+<style>
+  :root{--bg:#f6f4ef;--card:#fffdf9;--ink:#1e1b16;--muted:#6d6558;--line:#e3ded3;--ok:#2f6b47;--okbg:#e6efe8;--bad:#a33a2a;--badbg:#fbeae6;--na:#8a6a1f;--nabg:#f8efd9;}
+  @media (prefers-color-scheme:dark){:root{--bg:#161513;--card:#201e1a;--ink:#efeae1;--muted:#a59c8d;--line:#37332b;--ok:#8fc7a3;--okbg:#22322a;--bad:#e79c8b;--badbg:#33231e;--na:#dcc07a;--nabg:#332b1a;}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:820px;margin:0 auto;padding:22px 16px 60px}
+  h1{font-size:20px;margin:0 0 6px}
+  .meta{color:var(--muted);font-size:13.5px}
+  .kpi{display:flex;gap:10px;margin:14px 0 6px;flex-wrap:wrap}
+  .kpi div{flex:1;min-width:96px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:center}
+  .kpi b{display:block;font-size:22px;line-height:1.2}
+  .kpi span{font-size:12px;color:var(--muted)}
+  h2{font-size:16px;margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;color:var(--muted);font-weight:600}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+  .small{font-size:11.5px;color:var(--muted);word-break:break-all}
+  .b{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;white-space:nowrap}
+  .b.ok{background:var(--okbg);color:var(--ok)}
+  .b.bad{background:var(--badbg);color:var(--bad)}
+  .b.na{background:var(--nabg);color:var(--na)}
+  .item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:10px}
+  .item.is-ok{border-left:4px solid var(--ok)}
+  .item.is-bad{border-left:4px solid var(--bad)}
+  .item.is-na{border-left:4px solid var(--na)}
+  .item .head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+  .item .id{font-weight:700;color:var(--muted);font-family:ui-monospace,monospace;font-size:13px}
+  .item .title{font-size:14.5px;font-weight:600;flex:1;min-width:140px}
+  .ev{font-size:13.5px;margin-top:6px}
+  .reason{margin-top:6px;font-size:13px;background:var(--nabg);color:var(--na);padding:7px 9px;border-radius:8px}
+  .shots{display:flex;gap:8px;margin-top:9px;overflow-x:auto;padding-bottom:4px}
+  .shots img{width:210px;border:1px solid var(--line);border-radius:8px;display:block}
+  .path{font-size:11.5px;color:var(--muted);margin-top:6px;word-break:break-all}
+  ul{padding-left:20px}
+  li{margin:5px 0}
+  code{font-family:ui-monospace,monospace;font-size:12.5px;background:rgba(128,128,128,.14);padding:1px 5px;border-radius:5px;word-break:break-all}
+  .note{font-size:13px;color:var(--muted)}
+  @media print{.shots img{width:150px}.item{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>v6 线上验收报告（M1–M24 实测）</h1>
+  <div class="meta">
+    被测站点：https://37s60asuhsqvocuue9z.traesite.cn/（线上产物＝a1f2e1f 那一版；与当前 main 差异见第七节）<br>
+    实测时间：2026/12/31 00:25:01 · 真实 Chrome headless，390×844 移动视口
+  </div>
+
+  <div class="kpi">
+    <div><b>22</b><span>通过</span></div>
+    <div><b>0</b><span>失败</span></div>
+    <div><b>2</b><span>无法验证</span></div>
+    <div><b>24</b><span>必测项</span></div>
+  </div>
+
+  <h2>一、总表</h2>
+  <table>
+    <thead><tr><th>编号</th><th>验收项</th><th>结论</th><th>主截图</th></tr></thead>
+    <tbody><tr>
+  <td class="mono">M1</td>
+  <td>原地升级：首开出现一次性迁移提示</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M01-migration-toast.png</td>
+</tr>
+<tr>
+  <td class="mono">M2</td>
+  <td>版本行显示「数据结构 v6 · 迁移于 …」</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M02-settings-footer.png</td>
+</tr>
+<tr>
+  <td class="mono">M3</td>
+  <td>导入 v5 备份：确认弹窗 6 项摘要，且不重复弹迁移提示</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M03-import-dialog.png</td>
+</tr>
+<tr>
+  <td class="mono">M4</td>
+  <td>迁移后四类记录逐项对得上</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M04-health-after-migration.png</td>
+</tr>
+<tr>
+  <td class="mono">M5</td>
+  <td>打卡、连续天数、周历历史不被改动</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M05-week-strip.png</td>
+</tr>
+<tr>
+  <td class="mono">M6</td>
+  <td>XP 总量不变</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M06-goal-ring.png</td>
+</tr>
+<tr>
+  <td class="mono">M7</td>
+  <td>卡片复习进度不变</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M07-path-review-node.png</td>
+</tr>
+<tr>
+  <td class="mono">M8</td>
+  <td>首页 3 个路径节点：可点、可完成、顺序不锁</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M08-path-nodes.png</td>
+</tr>
+<tr>
+  <td class="mono">M9</td>
+  <td>目标环：数值、档位、没输出动作不闭合</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M09-goal-ring-detail.png</td>
+</tr>
+<tr>
+  <td class="mono">M10</td>
+  <td>7 格周历：状态、今天高亮、补签入口</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M10-week-cells.png</td>
+</tr>
+<tr>
+  <td class="mono">M11</td>
+  <td>复习：没翻牌不能评分</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M11-before-flip.png</td>
+</tr>
+<tr>
+  <td class="mono">M12</td>
+  <td>复习：点「忘了」回流并进错题本</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M12-again-feedback.png</td>
+</tr>
+<tr>
+  <td class="mono">M13</td>
+  <td>练习：字数只提示上限，没有「不足 90%」</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M13-wordcount-short.png</td>
+</tr>
+<tr>
+  <td class="mono">M14</td>
+  <td>9 道单题上限抽查</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M14-limit-s5-4-q10.png</td>
+</tr>
+<tr>
+  <td class="mono">M15</td>
+  <td>要点覆盖：27 题内显示、题外不显示</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M15-coverage-empty.png</td>
+</tr>
+<tr>
+  <td class="mono">M16</td>
+  <td>练习计时：暂停、继续、看答案自动暂停</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M16-timer-paused.png</td>
+</tr>
+<tr>
+  <td class="mono">M17</td>
+  <td>草稿自动保存与恢复</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M17-draft-status.png</td>
+</tr>
+<tr>
+  <td class="mono">M18</td>
+  <td>错题：答对 2 次才移出</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M18-after-first.png</td>
+</tr>
+<tr>
+  <td class="mono">M19</td>
+  <td>数据体检：字段齐全 + 孤儿与备份提醒</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M19-health-check.png</td>
+</tr>
+<tr>
+  <td class="mono">M20</td>
+  <td>导出备份：文件名带 -v6、内容结构正确</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M20-export.png</td>
+</tr>
+<tr>
+  <td class="mono">M21</td>
+  <td>导入回自己的 v6 备份：数值往返一致</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M21-roundtrip.png</td>
+</tr>
+<tr>
+  <td class="mono">M22</td>
+  <td>PWA：安装到主屏幕（必须 https 或 localhost）</td>
+  <td><span class="b na">无法验证</span></td>
+  <td class="mono small">—</td>
+</tr>
+<tr>
+  <td class="mono">M23</td>
+  <td>离线可用</td>
+  <td><span class="b ok">通过</span></td>
+  <td class="mono small">M23-offline-reload.png</td>
+</tr>
+<tr>
+  <td class="mono">M24</td>
+  <td>更新提示：新版本可感知、可刷新</td>
+  <td><span class="b na">无法验证</span></td>
+  <td class="mono small">—</td>
+</tr></tbody>
+  </table>
+
+  <h2>二、失败项</h2>
+  <p><b>本次无失败项。</b>22 条通过，2 条（M22 PWA 安装、M24 更新提示）为「无法验证」，非通过。按严重程度的待办为 0 项。</p>
+
+  <h2>三、无法验证项</h2>
+  <div class="item is-na">
+    <div class="head"><span class="id">M22</span><span class="title">PWA 安装到主屏幕</span><span class="b na">无法验证</span></div>
+    <div class="ev">已确认：https 协议、manifest 可访问、SW 已注册并接管。未确认：系统安装弹窗、桌面图标、独立窗口形态——需真机（Android Chrome「安装应用」/ iOS Safari「添加到主屏幕」）。</div>
+  </div>
+  <div class="item is-na">
+    <div class="head"><span class="id">M24</span><span class="title">更新提示横条</span><span class="b na">无法验证</span></div>
+    <div class="ev">已确认更新横条容器存在。未确认「发现新版本，刷新后生效」的触发：需要部署新版后由旧客户端检测，本次站点已最新且不允许改站点。</div>
+  </div>
+
+  <h2>四、观察与建议（非阻断）</h2>
+  <ul>
+    <li><b>低｜控制台 2 条非业务报错</b>：CSP <code>frame-ancestors</code> 通过 meta 下发被浏览器忽略（建议改 HTTP 头下发）；<code>/favicon.ico</code> 404（建议补图标并在页面声明，PWA 主屏图标才不是默认图）。</li>
+    <li><b>低（预期行为）｜同题/同卡错题去重</b>：已有未清除错题时，再错不会重复新增（合理），清单 M12 的预期措辞需按此口径修订。</li>
+    <li><b>低（文档口径）｜M17 措辞</b>：草稿反馈是页面内状态文字「草稿已自动保存」，不是底部 toast。</li>
+    <li><b>低（前提说明）｜M16 前提</b>：倒计时受设置「答题计时」开关控制（默认开）；关掉后整块隐藏属预期。</li>
+  </ul>
+
+  <h2>五、迁移数值对照（v5 → v6）</h2>
+  <p class="note">v5 素材：6 个学习日、12 条练习记录（旧键）、3 草稿、2 错题、2 复盘、2 模考、3 张已复习卡、XP 88、连续 4 / 最长 7。</p>
+  <table>
+    <thead><tr><th>指标</th><th>v5 基线</th><th>v6 迁移后</th><th>结果</th></tr></thead>
+    <tbody><tr><td>学习天数</td><td>6</td><td>6</td><td>一致</td></tr>
+<tr><td>练习记录</td><td>12</td><td>12</td><td>一致</td></tr>
+<tr><td>已掌握练习</td><td>10</td><td>10</td><td>一致</td></tr>
+<tr><td>复习卡片</td><td>3</td><td>3</td><td>一致</td></tr>
+<tr><td>错题</td><td>2</td><td>2</td><td>一致</td></tr>
+<tr><td>复盘记录</td><td>2</td><td>2</td><td>一致</td></tr>
+<tr><td>未完成草稿</td><td>3</td><td>3</td><td>一致</td></tr>
+<tr><td>模考记录</td><td>2</td><td>2</td><td>一致</td></tr>
+      <tr><td>XP 总量</td><td>88</td><td>88</td><td>一致</td></tr>
+      <tr><td>连续 / 最长</td><td>4 / 7</td><td>4 / 7</td><td>一致</td></tr>
+      <tr><td>练习记录键形态</td><td><code>s1-1-0</code></td><td><code>s1-1-q01</code></td><td>已重映射</td></tr>
+    </tbody>
+  </table>
+  <p class="note">迁移报告：<code>in=12, moved=12, conflict=0, orphan=0</code>，快照 ok，回滚镜像 <code>results+drafts</code>。</p>
+
+  <h2>六、逐项证据</h2>
+  <article class="item is-ok" id="M1">
+    <div class="head">
+      <span class="id">M1</span>
+      <span class="title">原地升级：首开出现一次性迁移提示</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">toast「已升级题库主键，12 条练习记录已对齐」；sl_unified_state → version=6, migration.results.moved=12；快照 migration.snapshot=ok，回滚镜像 legacyMirror=results+drafts</div>
+    
+    <div class="shots"><a href="verify-artifacts/M01-migration-toast.png" target="_blank"><img loading="lazy" src="verify-artifacts/M01-migration-toast.png" alt="M1 截图 1"></a></div>
+    <div class="path">M01-migration-toast.png</div>
+  </article>
+<article class="item is-ok" id="M2">
+    <div class="head">
+      <span class="id">M2</span>
+      <span class="title">版本行显示「数据结构 v6 · 迁移于 …」</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">设置页底部「版本 2026.12.29 · 更新于 2026-12-29 · 数据结构 v6 · 迁移于 2026/12/31 · 数据仅保存在本机」；sl_unified_state → version=6, migration.at=1798647860203</div>
+    
+    <div class="shots"><a href="verify-artifacts/M02-settings-footer.png" target="_blank"><img loading="lazy" src="verify-artifacts/M02-settings-footer.png" alt="M2 截图 1"></a><a href="verify-artifacts/M02-health-version.png" target="_blank"><img loading="lazy" src="verify-artifacts/M02-health-version.png" alt="M2 截图 2"></a></div>
+    <div class="path">M02-settings-footer.png ｜ M02-health-version.png</div>
+  </article>
+<article class="item is-ok" id="M3">
+    <div class="head">
+      <span class="id">M3</span>
+      <span class="title">导入 v5 备份：确认弹窗 6 项摘要，且不重复弹迁移提示</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">弹窗读数 学习天数 6、练习记录 12、孤儿记录 0、错题 2、复盘 2、草稿 3；toast「备份已导入」；migration.results=sl_unified_state → migration.results={\"in\":12,\"moved\":12,\"conflict\":0,\"orphan\":0}</div>
+    
+    <div class="shots"><a href="verify-artifacts/M03-import-dialog.png" target="_blank"><img loading="lazy" src="verify-artifacts/M03-import-dialog.png" alt="M3 截图 1"></a><a href="verify-artifacts/M03-import-done.png" target="_blank"><img loading="lazy" src="verify-artifacts/M03-import-done.png" alt="M3 截图 2"></a></div>
+    <div class="path">M03-import-dialog.png ｜ M03-import-done.png</div>
+  </article>
+<article class="item is-ok" id="M4">
+    <div class="head">
+      <span class="id">M4</span>
+      <span class="title">迁移后四类记录逐项对得上</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">八项数值全部与基线一致（学习天数=6、练习记录=12、已掌握练习=10、复习卡片=3、错题=2、复盘记录=2、未完成草稿=3、模考记录=2）；草稿恢复为「v5草稿A：这是未提交的段落」；错题行 2；复盘 2 条</div>
+    
+    <div class="shots"><a href="verify-artifacts/M04-health-after-migration.png" target="_blank"><img loading="lazy" src="verify-artifacts/M04-health-after-migration.png" alt="M4 截图 1"></a><a href="verify-artifacts/M04-draft-restored.png" target="_blank"><img loading="lazy" src="verify-artifacts/M04-draft-restored.png" alt="M4 截图 2"></a><a href="verify-artifacts/M04-errors.png" target="_blank"><img loading="lazy" src="verify-artifacts/M04-errors.png" alt="M4 截图 3"></a></div>
+    <div class="path">M04-health-after-migration.png ｜ M04-draft-restored.png ｜ M04-errors.png</div>
+  </article>
+<article class="item is-ok" id="M5">
+    <div class="head">
+      <span class="id">M5</span>
+      <span class="title">打卡、连续天数、周历历史不被改动</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">周历「本周 3 / 7 天 连续 4 天 · 最长 7 天 一 二 三 四 五 六 日 达标 学过未达标 补签」；独立计算本周达标 3 天，与页面一致；sl_unified_state → studyDates=6, streak.current=4, best=7</div>
+    
+    <div class="shots"><a href="verify-artifacts/M05-week-strip.png" target="_blank"><img loading="lazy" src="verify-artifacts/M05-week-strip.png" alt="M5 截图 1"></a></div>
+    <div class="path">M05-week-strip.png</div>
+  </article>
+<article class="item is-ok" id="M6">
+    <div class="head">
+      <span class="id">M6</span>
+      <span class="title">XP 总量不变</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">迁移后 XP 总量 88（与 v5 基线 88 一致）；今日 XP 12；目标环「12 /60 XP 今日目标 12 / 60 XP · 标准档 还差 48 XP · 约 5 道练习 已完成输出动作 打卡线 30 XP」；完成 1 次卡片评分后总量 90（+2），累加链路正常</div>
+    
+    <div class="shots"><a href="verify-artifacts/M06-goal-ring.png" target="_blank"><img loading="lazy" src="verify-artifacts/M06-goal-ring.png" alt="M6 截图 1"></a><a href="verify-artifacts/M06-xp-after-action.png" target="_blank"><img loading="lazy" src="verify-artifacts/M06-xp-after-action.png" alt="M6 截图 2"></a></div>
+    <div class="path">M06-goal-ring.png ｜ M06-xp-after-action.png</div>
+  </article>
+<article class="item is-ok" id="M7">
+    <div class="head">
+      <span class="id">M7</span>
+      <span class="title">卡片复习进度不变</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">复习卡片 3 张（sl_unified_sr 键数 3）；首页节点「今日路径 1 / 3 完成 · 节点可自由选择，不锁定顺序 ✓ 复习 · 规范词 今日复习 1 / 1 张 · 当日到期 1 张 · 本卡组 0 张」</div>
+    
+    <div class="shots"><a href="verify-artifacts/M07-path-review-node.png" target="_blank"><img loading="lazy" src="verify-artifacts/M07-path-review-node.png" alt="M7 截图 1"></a></div>
+    <div class="path">M07-path-review-node.png</div>
+  </article>
+<article class="item is-ok" id="M8">
+    <div class="head">
+      <span class="id">M8</span>
+      <span class="title">首页 3 个路径节点：可点、可完成、顺序不锁</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">三个节点 start-daily-review / open-skill / open-error-plan 分别跳转到 view-review / view-practice / view-errors</div>
+    
+    <div class="shots"><a href="verify-artifacts/M08-path-nodes.png" target="_blank"><img loading="lazy" src="verify-artifacts/M08-path-nodes.png" alt="M8 截图 1"></a></div>
+    <div class="path">M08-path-nodes.png</div>
+  </article>
+<article class="item is-ok" id="M9">
+    <div class="head">
+      <span class="id">M9</span>
+      <span class="title">目标环：数值、档位、没输出动作不闭合</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">标题「今日目标 14 / 60 XP · 标准档」（与 getTodayXp() 一致）；提示「还差 46 XP · 约 5 道练习」；标签 已完成输出动作、打卡线 30 XP；closed=false（未达标不闭合）</div>
+    
+    <div class="shots"><a href="verify-artifacts/M09-goal-ring-detail.png" target="_blank"><img loading="lazy" src="verify-artifacts/M09-goal-ring-detail.png" alt="M9 截图 1"></a></div>
+    <div class="path">M09-goal-ring-detail.png</div>
+  </article>
+<article class="item is-ok" id="M10">
+    <div class="head">
+      <span class="id">M10</span>
+      <span class="title">7 格周历：状态、今天高亮、补签入口</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">7 格状态 done/done/done/partial/future/future/future；今天高亮 1 格；补签按钮存在=true；本周 3 / 7 天 连续 4 天 · 最长 7 天 一 二 三 四 五 六 日 达标 学过未达标 补签</div>
+    
+    <div class="shots"><a href="verify-artifacts/M10-week-cells.png" target="_blank"><img loading="lazy" src="verify-artifacts/M10-week-cells.png" alt="M10 截图 1"></a></div>
+    <div class="path">M10-week-cells.png</div>
+  </article>
+<article class="item is-ok" id="M11">
+    <div class="head">
+      <span class="id">M11</span>
+      <span class="title">复习：没翻牌不能评分</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">未翻牌 disabled=[true,true,true]，提示「先翻牌看完答案，再评分」；翻牌后 disabled=[false,false,false]，提示「看完答案后，选择你的掌握程度」；评分前 review 台账 review)条数 条</div>
+    
+    <div class="shots"><a href="verify-artifacts/M11-before-flip.png" target="_blank"><img loading="lazy" src="verify-artifacts/M11-before-flip.png" alt="M11 截图 1"></a><a href="verify-artifacts/M11-after-flip.png" target="_blank"><img loading="lazy" src="verify-artifacts/M11-after-flip.png" alt="M11 截图 2"></a></div>
+    <div class="path">M11-before-flip.png ｜ M11-after-flip.png</div>
+  </article>
+<article class="item is-ok" id="M12">
+    <div class="head">
+      <span class="id">M12</span>
+      <span class="title">复习：点「忘了」回流并进错题本</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">回流提示「忘了 · 10 分钟后再见 · +2 XP · 本组末尾再出现一次」；汇总「回流 1 张」；错题 2 → 3，新增原因「卡片复习-忘了」</div>
+    
+    <div class="shots"><a href="verify-artifacts/M12-again-feedback.png" target="_blank"><img loading="lazy" src="verify-artifacts/M12-again-feedback.png" alt="M12 截图 1"></a><a href="verify-artifacts/M12-review-summary.png" target="_blank"><img loading="lazy" src="verify-artifacts/M12-review-summary.png" alt="M12 截图 2"></a></div>
+    <div class="path">M12-again-feedback.png ｜ M12-review-summary.png</div>
+  </article>
+<article class="item is-ok" id="M13">
+    <div class="head">
+      <span class="id">M13</span>
+      <span class="title">练习：字数只提示上限，没有「不足 90%」</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">写 5 字：「字数 5 / 上限 200」（class=ex-wordcount）；写 260 字：「字数 260 / 上限 200」（class=ex-wordcount warn）</div>
+    
+    <div class="shots"><a href="verify-artifacts/M13-wordcount-short.png" target="_blank"><img loading="lazy" src="verify-artifacts/M13-wordcount-short.png" alt="M13 截图 1"></a><a href="verify-artifacts/M13-wordcount-over.png" target="_blank"><img loading="lazy" src="verify-artifacts/M13-wordcount-over.png" alt="M13 截图 2"></a></div>
+    <div class="path">M13-wordcount-short.png ｜ M13-wordcount-over.png</div>
+  </article>
+<article class="item is-ok" id="M14">
+    <div class="head">
+      <span class="id">M14</span>
+      <span class="title">9 道单题上限抽查</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">9 题实测上限 s1-4#1=200、s1-4#2=200、s2-1#7=50、s2-3#1=60、s4-3#10=50、s5-3#10=250、s5-4#2=150、s5-4#4=100、s5-4#10=180，与预期全部一致</div>
+    
+    <div class="shots"><a href="verify-artifacts/M14-limit-s5-4-q10.png" target="_blank"><img loading="lazy" src="verify-artifacts/M14-limit-s5-4-q10.png" alt="M14 截图 1"></a></div>
+    <div class="path">M14-limit-s5-4-q10.png</div>
+  </article>
+<article class="item is-ok" id="M15">
+    <div class="head">
+      <span class="id">M15</span>
+      <span class="title">要点覆盖：27 题内显示、题外不显示</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">空答「要点覆盖 0 / 3 还差「改造127个、覆盖3.2万户、满意度96.8%」 · 仅作提示，不判分 · 要点覆盖仅部分题目提供」；满分「要点覆盖 3 / 3 要点均已提及 · 仅作提示，不判分 · 要点覆盖仅部分题目提供」；无要点题 hidden=true</div>
+    
+    <div class="shots"><a href="verify-artifacts/M15-coverage-empty.png" target="_blank"><img loading="lazy" src="verify-artifacts/M15-coverage-empty.png" alt="M15 截图 1"></a><a href="verify-artifacts/M15-coverage-full.png" target="_blank"><img loading="lazy" src="verify-artifacts/M15-coverage-full.png" alt="M15 截图 2"></a><a href="verify-artifacts/M15-coverage-absent.png" target="_blank"><img loading="lazy" src="verify-artifacts/M15-coverage-absent.png" alt="M15 截图 3"></a></div>
+    <div class="path">M15-coverage-empty.png ｜ M15-coverage-full.png ｜ M15-coverage-absent.png</div>
+  </article>
+<article class="item is-ok" id="M16">
+    <div class="head">
+      <span class="id">M16</span>
+      <span class="title">练习计时：暂停、继续、看答案自动暂停</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">计时运行「19:59」；暂停「已暂停 · 剩 19:59」按钮「继续」；1.5 秒后仍为「已暂停 · 剩 19:59」；继续后「19:58」；查看答案后「已暂停 · 剩 19:58」</div>
+    
+    <div class="shots"><a href="verify-artifacts/M16-timer-paused.png" target="_blank"><img loading="lazy" src="verify-artifacts/M16-timer-paused.png" alt="M16 截图 1"></a><a href="verify-artifacts/M16-after-ref.png" target="_blank"><img loading="lazy" src="verify-artifacts/M16-after-ref.png" alt="M16 截图 2"></a></div>
+    <div class="path">M16-timer-paused.png ｜ M16-after-ref.png</div>
+  </article>
+<article class="item is-ok" id="M17">
+    <div class="head">
+      <span class="id">M17</span>
+      <span class="title">草稿自动保存与恢复</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">页面内状态「草稿已自动保存」；切题后回填「M17 草稿测试内容」；刷新后回填「M17 草稿测试内容」；sl_unified_state → exerciseDrafts 键=["s1-1-q05","s2-2-q07","s5-2-q01","s2-1-q01"]</div>
+    
+    <div class="shots"><a href="verify-artifacts/M17-draft-status.png" target="_blank"><img loading="lazy" src="verify-artifacts/M17-draft-status.png" alt="M17 截图 1"></a><a href="verify-artifacts/M17-draft-after-reload.png" target="_blank"><img loading="lazy" src="verify-artifacts/M17-draft-after-reload.png" alt="M17 截图 2"></a></div>
+    <div class="path">M17-draft-status.png ｜ M17-draft-after-reload.png</div>
+  </article>
+<article class="item is-ok" id="M18">
+    <div class="head">
+      <span class="id">M18</span>
+      <span class="title">错题：答对 2 次才移出</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">操作前 3 行；第 1 次 correctCount=1、cleared=false、行数 3；第 2 次 cleared=true、行数 2；toast「这道错题已移出错题本」</div>
+    
+    <div class="shots"><a href="verify-artifacts/M18-after-first.png" target="_blank"><img loading="lazy" src="verify-artifacts/M18-after-first.png" alt="M18 截图 1"></a><a href="verify-artifacts/M18-after-second.png" target="_blank"><img loading="lazy" src="verify-artifacts/M18-after-second.png" alt="M18 截图 2"></a></div>
+    <div class="path">M18-after-first.png ｜ M18-after-second.png</div>
+  </article>
+<article class="item is-ok" id="M19">
+    <div class="head">
+      <span class="id">M19</span>
+      <span class="title">数据体检：字段齐全 + 孤儿与备份提醒</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">十三项字段齐全；读数「数据体检 学习天数 6 练习记录 12 已掌握练习 10 复习卡片 22 错题 2 复盘记录 2 未完成草稿 4 模考记录 2 当前体积 9.2 KB · 12301 码元 最近保存 2026/12/31 00:24:54 上次快照 2026/12/31 00:24:25 上次备份 从未 数据结构 v6 · 迁移于 2026/12/31 需要关注 • 还没有导出过备份 关闭 立即备份…」；缺失字段 0</div>
+    
+    <div class="shots"><a href="verify-artifacts/M19-health-check.png" target="_blank"><img loading="lazy" src="verify-artifacts/M19-health-check.png" alt="M19 截图 1"></a></div>
+    <div class="path">M19-health-check.png</div>
+  </article>
+<article class="item is-ok" id="M20">
+    <div class="head">
+      <span class="id">M20</span>
+      <span class="title">导出备份：文件名带 -v6、内容结构正确</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">文件名「申论修炼台备份-2026-12-31-v6.json」；version=6；顶层键 app/version/exportedAt/state/sr；练习键示例 s1-1-q01、s1-1-q02、s1-1-q03</div>
+    
+    <div class="shots"><a href="verify-artifacts/M20-export.png" target="_blank"><img loading="lazy" src="verify-artifacts/M20-export.png" alt="M20 截图 1"></a></div>
+    <div class="path">M20-export.png</div>
+  </article>
+<article class="item is-ok" id="M21">
+    <div class="head">
+      <span class="id">M21</span>
+      <span class="title">导入回自己的 v6 备份：数值往返一致</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">往返前后完全相同：{"days":6,"ex":12,"err":2,"notes":2,"drafts":4,"cards":22,"xp":139,"streak":5}</div>
+    
+    <div class="shots"><a href="verify-artifacts/M21-roundtrip.png" target="_blank"><img loading="lazy" src="verify-artifacts/M21-roundtrip.png" alt="M21 截图 1"></a></div>
+    <div class="path">M21-roundtrip.png</div>
+  </article>
+<article class="item is-na" id="M22">
+    <div class="head">
+      <span class="id">M22</span>
+      <span class="title">PWA：安装到主屏幕（必须 https 或 localhost）</span>
+      <span class="b na">无法验证</span>
+    </div>
+    <div class="ev">manifest=./manifest.json，protocol=https:，SW controller=true</div>
+    <div class="reason">无法验证原因：安装动作需要真机系统弹窗（Android Chrome 安装提示 / iOS Safari 添加到主屏幕），无头浏览器无法触发也无法确认桌面图标与独立窗口形态；本次只确认了 manifest 与 SW 已注册。需真机补测。</div>
+    
+    <div class="path">无截图（该项无法用截图表达）</div>
+  </article>
+<article class="item is-ok" id="M23">
+    <div class="head">
+      <span class="id">M23</span>
+      <span class="title">离线可用</span>
+      <span class="b ok">通过</span>
+    </div>
+    <div class="ev">CDP 断网后重载：首页与底部导航仍可用=true；SW 已接管=true；缓存名 shenlun-unified-2026-12-29-v6-id-migration</div>
+    <div class="reason">无法验证原因：断网后从 SW 缓存完整加载首页与导航</div>
+    <div class="shots"><a href="verify-artifacts/M23-offline-reload.png" target="_blank"><img loading="lazy" src="verify-artifacts/M23-offline-reload.png" alt="M23 截图 1"></a></div>
+    <div class="path">M23-offline-reload.png</div>
+  </article>
+<article class="item is-na" id="M24">
+    <div class="head">
+      <span class="id">M24</span>
+      <span class="title">更新提示：新版本可感知、可刷新</span>
+      <span class="b na">无法验证</span>
+    </div>
+    <div class="ev">页面存在更新横条容器=true，但无法构造「有新版」场景</div>
+    <div class="reason">无法验证原因：触发更新提示需要部署一个新版本（sw.js 缓存名变化）后由旧客户端检测；本次站点已是最新，且不允许改动站点，无法构造「有新版」场景。需部署方发版后真机复测。</div>
+    
+    <div class="path">无截图（该项无法用截图表达）</div>
+  </article>
+
+  <h2>七、被测版本确认（部署同步提示）</h2>
+  <table>
+    <thead><tr><th>文件</th><th>线上 sha1</th><th>仓库 main be8ff2e</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>index.html</td><td class="mono">5ef43359e17c</td><td class="mono">5ef43359e17c</td><td>一致</td></tr>
+      <tr><td>app.js</td><td class="mono">f362d83d1265</td><td class="mono">461a7588f796</td><td>线上无 <code>getMultiPick</code>（多选按序号判覆盖），差 14 删 / 5 增行</td></tr>
+      <tr><td>data.js</td><td class="mono">b5c75997edd0</td><td class="mono">26e91f07ec59</td><td>线上 points 为旧值，差 51 行</td></tr>
+    </tbody>
+  </table>
+  <p>线上是 <b>a1f2e1f 那一版</b>，当前 main 已到 <code>be8ff2e</code>（PR #4 sync-fix）但未重新部署。本次结论只对线上这一版有效；重新部署后建议回归 M15（要点覆盖）与 M14（单题上限），因为多选覆盖判定与部分 points 会变。</p>
+  <p class="note">佐证：线上 app.js 的 <code>getCoverage</code> 只有两个参数、无 <code>getMultiPick</code>；<code>sw.js</code> 缓存名仍是 <code>shenlun-unified-2026-12-29-v6-id-migration</code>，APP_VERSION 仍为 2026.12.29，SW 不会因内容变化自动换缓存。</p>
+
+  <h2>八、环境、方法与边界</h2>
+  <ul>
+    <li>真实 Chrome <code>--headless=new</code>，移动视口 390×844、DPR 2、触摸开启；puppeteer-core + CDP（截图 / 断网 / 下载）。</li>
+    <li>v5 素材由脚本按 v5 结构生成，先写入 <code>localStorage</code> 触发原地升级，再导出成备份文件走「导入备份」路径。</li>
+    <li>期望值一律由脚本独立计算，不调用被测应用自己的统计函数当期望值。</li>
+    <li>边界：真机系统能力（安装、iOS Safari、系统更新提示）不覆盖；offline 用 CDP 断网后重载判定，不等价于 iOS 的缓存淘汰策略。</li>
+  </ul>
+
+  <h2>九、控制台与请求</h2>
+  <p class="note">控制台 error：</p>
+  <ul><li><code>The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a &lt;meta&gt; element.</code></li><li><code>Failed to load resource: the server responded with a status of 404 ()</code></li><li><code>The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a &lt;meta&gt; element.</code></li><li><code>The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a &lt;meta&gt; element.</code></li><li><code>The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a &lt;meta&gt; element.</code></li><li><code>The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a &lt;meta&gt; element.</code></li><li><code>The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a &lt;meta&gt; element.</code></li></ul>
+  <p class="note">请求失败：</p>
+  <ul><li><code>404 https://37s60asuhsqvocuue9z.traesite.cn/favicon.ico</code></li></ul>
+  <p class="note">截图位于 <code>verify-artifacts/</code>；原始数据为本次运行产物 <code>/tmp/e2e-result.json</code>，未入库。</p>
+</div>
+</body>
+</html>
