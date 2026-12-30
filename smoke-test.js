@@ -419,8 +419,9 @@ if(data){
     });
   })));
   if(!pointProblems) ok(`规则二：${pointQuestions} 题 points 结构达标（2–5 条、2–20 字、无序号批注）`);
-  if(pointQuestions === 27) ok('要点覆盖范围保持 27 题');
-  else fail(`要点覆盖范围应为 27 题，实际 ${pointQuestions} 题`);
+  const POINT_QUESTION_TOTAL = 59; // 27（前三批）+ 32（第四批重点题，逐技能补齐）
+  if(pointQuestions === POINT_QUESTION_TOTAL) ok(`要点覆盖范围 ${POINT_QUESTION_TOTAL} 题（第四批补齐后 18 个技能均 ≥3 题）`);
+  else fail(`要点覆盖范围应为 ${POINT_QUESTION_TOTAL} 题，实际 ${pointQuestions} 题`);
 
   // 第三批核对补丁：这 6 题的要点需与参考答案的关键结论对齐，避免照抄参考答案仍提示漏点。
   const POINT_FIX_GUARDS = {
@@ -442,6 +443,31 @@ if(data){
     }
   });
   if(!pointGuardProblems) ok('6 题要点回归保护与参考答案对齐（主体分类 / 得分 / 调研报告 / 句式 / 逻辑结构 / 结尾）');
+
+  // 第四批重点题：逐技能补齐到每技能 ≥3 题；并验证「照参考答案作答」在真实 getCoverage 下全部命中
+  const thinSkills = [];
+  data.SKILL_DATA.forEach(type => type.skills.forEach(skill => {
+    const covered = skill.exercises.filter(exercise => Array.isArray(exercise.points) && exercise.points.length).length;
+    if(covered < 3) thinSkills.push(`${skill.id}(${covered})`);
+  }));
+  if(!thinSkills.length) ok('18 个技能每个至少 3 题带要点覆盖');
+  else fail(`仍有技能带要点的题少于 3 道：${thinSkills.join('、')}`);
+
+  const coverageCtx = {};
+  vm.createContext(coverageCtx);
+  const coverageFns = ['isPlainObject', 'normalizeForMatch', 'getRefPoints', 'getMultiPick', 'getCoverage']
+    .map(name => (app.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n\\}`)) || [''])[0]);
+  vm.runInContext(coverageFns.join('\n'), coverageCtx);
+  let refCoverageProblems = 0;
+  data.SKILL_DATA.forEach(type => type.skills.forEach(skill => skill.exercises.forEach(exercise => {
+    if(!Array.isArray(exercise.points) || !exercise.points.length) return;
+    const result = coverageCtx.getCoverage(exercise.ref || '', exercise.points, exercise);
+    if(result.covered !== exercise.points.length){
+      refCoverageProblems++;
+      fail(`照参考答案作答仍未命中全部要点：${exercise.id}（${result.covered}/${exercise.points.length}，缺 ${result.missed.join('、')}）`);
+    }
+  })));
+  if(!refCoverageProblems) ok(`${pointQuestions} 题带要点：照参考答案作答全部命中，points 与 ref 不矛盾`);
   const multiQ = exerciseById.get('s2-3-q07');
   if(multiQ && /（多选）/.test(multiQ.q) && /^①②③/.test(multiQ.ref) && /function getMultiPick/.test(app) && /getCoverage\(answerEl \? answerEl\.value : '', points, ex\)/.test(app)) ok('多选题选项序号作答（①②③）可正确计入覆盖');
   else fail('多选题选项序号作答未接入覆盖判定');
