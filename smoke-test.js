@@ -97,6 +97,31 @@ else fail('缺少宽桌面文字侧栏规则');
 if(manifest.orientation === 'any') ok('PWA 支持横竖屏切换');
 else fail('PWA orientation 限制了设备横竖屏');
 
+section('图标与收藏夹（favicon / PWA）');
+if(html.includes('rel="icon"') && html.includes('rel="apple-touch-icon"')) ok('index.html 声明了 favicon 与 apple-touch-icon');
+else fail('index.html 缺少 favicon / apple-touch-icon 声明');
+['favicon.ico','icon-180.png','icon-192.png','icon-512.png','icon-maskable-192.png','icon-maskable-512.png'].forEach(file => {
+  if(fs.existsSync(path.join(root, file))) ok(file);
+  else fail(`缺少图标文件：${file}`);
+});
+const png192 = Array.isArray(manifest.icons) && manifest.icons.some(icon => icon.sizes === '192x192' && icon.type === 'image/png');
+const png512 = Array.isArray(manifest.icons) && manifest.icons.some(icon => icon.sizes === '512x512' && icon.type === 'image/png');
+if(png192 && png512) ok('manifest.json 含 192 / 512 PNG 图标');
+else fail('manifest.json 缺少 192 / 512 PNG 图标');
+const badIcons = (manifest.icons || []).filter(icon => !fs.existsSync(path.join(root, icon.src.replace(/^\.\//, ''))));
+if(badIcons.length) fail(`manifest.json 引用了不存在的图标：${badIcons.map(i => i.src).join(', ')}`);
+else ok('manifest.json 图标文件均存在');
+const sw = read('sw.js');
+const shell = sw.match(/const APP_SHELL = \[([\s\S]*?)\];/);
+if(!shell){
+  fail('sw.js 缺少 APP_SHELL 清单');
+}else{
+  const entries = (shell[1].match(/'(\.\/[^']*)'/g) || []).map(item => item.slice(2, -1)).filter(item => item !== './' && !item.endsWith('/'));
+  const missingShell = entries.filter(item => !fs.existsSync(path.join(root, item)));
+  if(missingShell.length) fail(`sw.js 预缓存清单里有不存在的文件：${missingShell.join(', ')}`);
+  else ok(`sw.js 预缓存清单 ${entries.length} 个文件均存在`);
+}
+
 section('R1 静态规则：动态内联事件');
 const dynamicInlinePattern = /on(?:click|input|change|keydown)\s*=\s*["'][^"'\n]*\$\{/g;
 const dynamicInlineHits = app.match(dynamicInlinePattern) || [];

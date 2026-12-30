@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shenlun-unified-2026-12-29-v6-id-migration';
+const CACHE_NAME = 'shenlun-unified-2026-12-31-v6-batch4-icons';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,6 +7,12 @@ const APP_SHELL = [
   './app.js',
   './manifest.json',
   './icon.svg',
+  './favicon.ico',
+  './icon-180.png',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-192.png',
+  './icon-maskable-512.png',
   './申论统一修炼台.html',
   './404.html'
 ];
